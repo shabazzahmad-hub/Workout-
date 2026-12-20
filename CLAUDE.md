@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 28 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 29 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23582,7 +23582,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 28 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 29 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24545,3 +24545,71 @@ between tabs. What did not work, and where it is pinned, is suite 28.
 Left for a real phone: offline after the service worker installs, import from
 a file picker, and console errors on a device. The cloud browser used for the
 walk-through could not run those.
+
+## The 10X round: progression, a coach between sets, a weekly review, media that stays (v549)
+
+A council round (Strategist, Advocate, Skeptic, Craftsman, Tuner, Pathfinder)
+on four moves the owner approved; the plan and the decisions on each conflict
+are in `docs/ROUND-549-PLAN.md`. Suite 29 covers all of it.
+
+**Progression reads only what was MEASURED.** `plAfterSet()` now keeps the
+count of every set it measured in a work phase (`log.ex[id].counts`, one slot
+per set, empty for a set marked from GET READY); a number the athlete types
+marks the entry `typed:1`. `actual` alone cannot be trusted for this: it is
+written on the last set only and falls back to the TARGET when nothing was
+counted, so ten sessions of it would ratchet a load nobody measured.
+`progressStep()` is pure and runs once per movement at commit
+(`applyProgression()`); `prescribe()` still does only its one `exAdaptFor()`
+lookup. It moves the SAME lever the rating chips move (`STATE.exAdapt`, band
+0.85–1.25) by 5%, so nothing new compounds with adapt, readiness, deload, goal
+and safe mode. Up needs every set hit in the last two measured sessions within
+two weeks, at most ten days apart, on the day of the second, and
+`ctx.safe/easing/readinessLow` all EXPLICITLY false — an unknown holds. Never
+after a "too hard" chip (a seven-day hold), never twice in seven days. Down
+needs two of the last three short (under 85%), the latest among them, and
+needs no permission. Only sessions AFTER the last step count toward the next
+one (`exProg.key`). Every step is recorded in `STATE.exProg` (repaired by
+`repairExProg()`, in the backup, cleared by `rebaseAdapt()`), shown on Today's
+card for a week with its reason, and "Keep my old number" restores it and
+holds for a week. Undo of a session restores `exAdapt` and `exProg` too.
+Loaded lifts keep "never auto-decrease" and gain one gate: no step up off a
+lift older than fourteen days.
+
+**The rest line is the athlete's own.** `restCueFor()` replaces "Breathe.
+Shake it out." with, in order: the set that just came in short, last time's
+numbers (and whether they faded), then the movement's own `cues` and
+`mistakes`. The templates are double-quoted (`REST_CUES`, `REVIEW_FOCUS`) so
+the stop-for-pain lint scans them; suite 29 pins that. Spoken once, four
+seconds in, only with the voice on and at least fifteen seconds of rest left.
+
+**The weekly recap is a review.** `weekReview()` reads the last seven days
+against everything before: improved (measured best up, or a step up), stalled
+(short twice, or a step down), readiness, and one rule-based focus. Monday
+shows a note on Today until the review is opened that week
+(`REVIEW_SEEN_KEY`, device-only).
+
+**Media outlives the version.** Pictures, video and the font live in
+`coreforge-media-1`, which `/^coreforge-v\d+$/` never matches, so neither the
+activate cleanup nor the self-update teardown reaches it. Invalidation is
+`MEDIA_REV` in `sw.js`, a content hash per file written by
+`node tools/media-rev.mjs` — **run it after adding or replacing any image,
+video or font**; `npm run check` fails on a stale map. The worker hashes what
+it fetched and keeps only bytes whose hash is listed, prunes a stored copy
+whose hash is not, and drains an older CoreForge cache into the media cache
+(verifying each file) in the page-driven top-up before deleting it. Activate
+deletes an older cache at once only when it holds no media. Range requests are
+answered from the stored bytes (206, 416, a whole 200 for a header it cannot
+read), and a miss fetches the whole file, never a slice, before slicing. The
+harness server now counts origin hits per path (`srv.hits`), which is the only
+way to prove a picture was NOT downloaded again: a fetch from the page goes
+through the worker.
+
+**Progress photo thumbnails.** The grid reads `pht_<id>` (360 px), written
+with each photo and built lazily for older ones; the viewer and the comparison
+read the full picture. Thumbnails are never in a backup and are pruned with
+their photo.
+
+**Not done, and why.** Speech with the screen locked and music ducking on iOS,
+a landscape player, and automatic load decreases. This sandbox had no browser,
+so the browser blocks of suite 29 ran in CI; the progression truth table and
+the Range parser and the media-map gate were mutation-tested locally (21 mutants, all caught).
