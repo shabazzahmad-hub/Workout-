@@ -316,8 +316,10 @@ export default async function run() {
   {
     const ver = (/const APP_VERSION='(\d+)'/.exec(SRC) || [])[1];
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    t.eq('the round ships as v548', ver, '548');
-    t.ok('and the offline cache moves with it', /const CACHE = 'coreforge-v548'/.test(sw));
+    /* v549: a later round moves the version on; what this round needs is that
+       it is at least 548 and that the cache moved with it. */
+    t.ok('the round ships as v548 or later', +ver >= 548, ver);
+    t.ok('and the offline cache moves with it', new RegExp("const CACHE = 'coreforge-v" + ver + "'").test(sw));
   }
 
   srv.close();

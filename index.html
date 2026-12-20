@@ -9537,6 +9537,10 @@ function progressionCeiling(exId){
   if(!inLadder&&ex.equip&&ex.equip.length)return weightsTargetFor(exId);
   return prescribeCeiling(ex);
 }
+const LIFT_STALE_DAYS=14;
+function liftStale(row){
+  try{const age=daysSince(row&&row.date);return !(typeof age==='number'&&age>=0&&age<=LIFT_STALE_DAYS);}catch(e){return true;}
+}
 function loadProgression(exId,pos){
   try{
     const last=lastLift(exId);
@@ -9547,10 +9551,8 @@ function loadProgression(exId,pos){
     /* v549: NO STEP UP OFF A STALE LIFT. Two weeks or more since the last
        logged lift — or a row with no usable date — repeats the last load: the
        first session back is not the session to add weight. */
-    const age=(typeof daysSince==='function')?daysSince(last.date):null;
-    const stale=!(typeof age==='number'&&age>=0&&age<=14);
-    const climbing=metCeiling&&hadRoom&&!easing&&!stale;
-    return {lastLoadKg:last.loadKg,nextLoadKg:climbing?r1(last.loadKg+LOAD_STEP_KG):last.loadKg,climbing,stale};
+    const climbing=metCeiling&&hadRoom&&!easing&&!liftStale(last);
+    return {lastLoadKg:last.loadKg,nextLoadKg:climbing?r1(last.loadKg+LOAD_STEP_KG):last.loadKg,climbing};
   }catch(e){return {lastLoadKg:null,nextLoadKg:null,climbing:false};}
 }
 function openLiftLog(items){
@@ -9563,7 +9565,7 @@ function openLiftLog(items){
     const pl=prev&&prev.loadKg!=null?r1(loadShow(prev.loadKg)):'';
     const pr=prev&&prev.reps!=null?prev.reps:(m.unit==='reps'?m.target:'');
     const lp=loadProgression(m.exId,pos);
-    const aim=lp.lastLoadKg!=null?`<span class="tiny" style="color:var(--gold)"> · aim for ${r1(loadShow(lp.nextLoadKg))} ${u}${lp.climbing?' 📈':''}${lp.stale?' (first time back in a while, so the same load)':''}</span>`:'';
+    const aim=lp.lastLoadKg!=null?`<span class="tiny" style="color:var(--gold)"> · aim for ${r1(loadShow(lp.nextLoadKg))} ${u}${lp.climbing?' 📈':''}${(prev&&liftStale(prev))?' (first time back in a while, so the same load)':''}</span>`:'';
     return `<div style="padding:8px 0;border-top:1px solid var(--line)">
       <div class="sm"><b>${_ve(ex.name)}</b>${prev?`<span class="tiny muted"> · last time ${prev.loadKg!=null?r1(loadShow(prev.loadKg))+' '+u+' × ':''}${prev.reps||'—'}</span>`:'<span class="tiny muted"> · first time</span>'}${aim}</div>
       <div class="row" style="gap:8px;margin-top:5px">
@@ -10015,6 +10017,8 @@ function plAfterSet(){
   }
   else plEnterDone();
 }
+/* v549: when the rest line is spoken — see the end of plEnterRest(). */
+const REST_CUE_SPEAK_MIN=15, REST_CUE_SPEAK_LEFT=10, REST_CUE_DELAY_MS=4000;
 function plEnterRest(dur,type){
   /* Anchored to the wall clock. `remain--` once per interval drifts badly
      under Chrome's intensive throttling (timers drop to ~1/min after five
@@ -21552,11 +21556,11 @@ function keepOldNumber(exId){
 }
 /* The boot repair for STATE.exProg. A record is the athlete's history, so it
    travels in a backup; anything out of shape is dropped, never guessed at. */
-function repairExProg(){
-  if(!STATE.exProg||typeof STATE.exProg!=='object'||Array.isArray(STATE.exProg)){STATE.exProg={};return;}
-  Object.keys(STATE.exProg).forEach(k=>{
-    const r=STATE.exProg[k];
-    if(!EX[k]||!r||typeof r!=='object'||Array.isArray(r)||!isDateISO(r.at)||![-1,0,1].includes(r.d)){delete STATE.exProg[k];return;}
+function repairExProg(map){
+  if(!map||typeof map!=='object'||Array.isArray(map))return {};
+  Object.keys(map).forEach(k=>{
+    const r=map[k];
+    if(!EX[k]||!r||typeof r!=='object'||Array.isArray(r)||!isDateISO(r.at)||![-1,0,1].includes(r.d)){delete map[k];return;}
     if(typeof r.why!=='string')r.why='';else if(r.why.length>PROG_WHY_MAX)r.why=r.why.slice(0,PROG_WHY_MAX);
     ['from','to'].forEach(f=>{if(r[f]!==undefined&&!(typeof r[f]==='number'&&isFinite(r[f])&&r[f]>=EXADAPT_MIN&&r[f]<=EXADAPT_MAX))delete r[f];});
     if(r.key!==undefined&&!(Number.isInteger(r.key)&&r.key>=0))delete r.key;
@@ -21564,6 +21568,7 @@ function repairExProg(){
     if(r.kept!==undefined&&r.kept!==1)delete r.kept;
     Object.keys(r).forEach(f=>{if(!['d','why','at','key','from','to','hold','kept'].includes(f))delete r[f];});
   });
+  return map;
 }
 
 /* ===================== THE COACH BETWEEN SETS (v549) =====================
@@ -21581,7 +21586,6 @@ const REST_CUES={
   mistake:"Watch for: {cue}.",
   rest:"Breathe. Shake it out."
 };
-const REST_CUE_SPEAK_MIN=15, REST_CUE_SPEAK_LEFT=10, REST_CUE_DELAY_MS=4000;
 function restCueFor(exId,opts){
   try{
     const ex=EX[exId];if(!ex)return REST_CUES.rest;
@@ -29181,7 +29185,7 @@ function normalizeState(){
    else Object.keys(STATE.exAdapt).forEach(k=>{const v=STATE.exAdapt[k];
      /* The band, not merely the type — see EXADAPT_MIN. */
      if(!(typeof v==='number'&&isFinite(v)&&v>=EXADAPT_MIN&&v<=EXADAPT_MAX))delete STATE.exAdapt[k];});
-   repairExProg();   // v549: the record of each automatic step
+   STATE.exProg=repairExProg(STATE.exProg);   // v549: the record of each automatic step
    if(!STATE.readiness||typeof STATE.readiness!=='object'||Array.isArray(STATE.readiness))STATE.readiness={};
    else Object.keys(STATE.readiness).forEach(k=>{const r=STATE.readiness[k];
      /* A readiness score is a PERCENTAGE — saveReadiness() averages three

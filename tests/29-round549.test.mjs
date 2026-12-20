@@ -99,6 +99,13 @@ export default async function run() {
     t.eq('no cue or focus line mentions pain', lines.filter(l => /pain|hurt/i.test(l)), []);
   }
 
+  /* The round's housekeeping. */
+  {
+    const ver = (/const APP_VERSION='(\d+)'/.exec(SRC) || [])[1];
+    t.ok('the round ships as v549 or later', +ver >= 549, ver);
+    t.ok('and the offline cache moves with it', new RegExp("const CACHE = 'coreforge-v" + ver + "'").test(SW));
+  }
+
   /* ======================= G0. Range parsing, in Node ======================= */
   {
     const ctx = vm.createContext({ Response });
@@ -138,7 +145,7 @@ export default async function run() {
 
   /* B1: a measured step up, through the real commit. */
   const up = await page.evaluate(() => {
-    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {};
+    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; delete STATE.comeback;
     const p = STATE.progressPtr, sess = buildSession(p), items = [...sess.main, sess.finisher].filter(Boolean);
     const m = sess.main[0];
     const d3 = isoPlusDays(todayISO(), -3);
@@ -148,13 +155,13 @@ export default async function run() {
     const log = ensureLog();
     items.forEach(it => { log.ex[it.exId] = { sets: Array(it.sets).fill(true), done: true, counts: Array(it.sets).fill(it.target), actual: it.target }; });
     const before = exAdaptFor(m.exId);
-    const guard = { safe: safeMode(), deload: deloadOn(sess.pos), readiness: readinessMult() };
+    const guard = { safe: safeMode(), deload: deloadOn(sess.pos), readiness: readinessMult(), comeback: comebackEaseActive() };
     commitSession('right');
     const rec = STATE.exProg[m.exId] || null;
     const html = exCardHTML(m, { ex: {} });
     return { exId: m.exId, before, after: exAdaptFor(m.exId), rec, guard, badge: /data-act="keep"/.test(html) && /Stepped up/.test(html) };
   });
-  t.eq('guard: B1 runs with safe mode off, no deload and neutral readiness', up.guard, { safe: false, deload: false, readiness: 1 });
+  t.eq('guard: B1 runs with safe mode off, no deload, no comeback ease and neutral readiness', up.guard, { safe: false, deload: false, readiness: 1, comeback: false });
   t.ok('B1 two fully-measured sessions step the movement up 5%', Math.abs(up.after - up.before * 1.05) < 1e-6, up);
   t.ok('B1 and the step is recorded with its reason and the number it came from',
     up.rec && up.rec.d === 1 && up.rec.from === up.before && up.rec.to === up.after && /every set/i.test(up.rec.why), up.rec);
@@ -172,7 +179,7 @@ export default async function run() {
 
   /* B3: Undo of the session puts both maps back. */
   const undone = await page.evaluate(() => {
-    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; STATE.logs = {}; STATE.progressPtr = 0;
+    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; delete STATE.comeback; STATE.logs = {}; STATE.progressPtr = 0;
     const sess = buildSession(0), items = [...sess.main, sess.finisher].filter(Boolean), m = sess.main[0];
     const d3 = isoPlusDays(todayISO(), -3);
     STATE.logs[5000] = { date: d3, completedAt: d3, done: true, feel: 'right',
@@ -190,7 +197,7 @@ export default async function run() {
 
   /* B4: the same session with NOTHING measured — the target fallback — moves nothing. */
   const unmeasured = await page.evaluate(() => {
-    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; STATE.logs = {}; STATE.progressPtr = 0;
+    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; delete STATE.comeback; STATE.logs = {}; STATE.progressPtr = 0;
     const sess = buildSession(0), items = [...sess.main, sess.finisher].filter(Boolean), m = sess.main[0];
     const d3 = isoPlusDays(todayISO(), -3);
     /* actual = target with no counts and no typed mark is exactly what the
@@ -208,7 +215,7 @@ export default async function run() {
 
   /* B5: low readiness today holds the step. */
   const lowR = await page.evaluate(() => {
-    STATE.exAdapt = {}; STATE.exProg = {}; STATE.logs = {}; STATE.progressPtr = 0;
+    STATE.exAdapt = {}; STATE.exProg = {}; STATE.logs = {}; STATE.progressPtr = 0; delete STATE.comeback;
     STATE.readiness = { [todayISO()]: { score: 30, sleep: 1, sore: 1, energy: 1 } };
     const sess = buildSession(0), items = [...sess.main, sess.finisher].filter(Boolean), m = sess.main[0];
     const d3 = isoPlusDays(todayISO(), -3);
@@ -231,7 +238,7 @@ export default async function run() {
 
   /* B6: a miss streak steps DOWN. */
   const down = await page.evaluate(() => {
-    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; STATE.logs = {}; STATE.progressPtr = 0;
+    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; delete STATE.comeback; STATE.logs = {}; STATE.progressPtr = 0;
     const sess = buildSession(0), items = [...sess.main, sess.finisher].filter(Boolean), m = sess.main[0];
     const d3 = isoPlusDays(todayISO(), -3);
     const low = Math.max(0, Math.floor(m.target * 0.6));
@@ -262,7 +269,7 @@ export default async function run() {
   /* C: the player stores the count of each set it measured, and the rest line
      speaks to it. */
   const coach = await page.evaluate(async () => {
-    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; STATE.logs = {}; STATE.progressPtr = 0;
+    STATE.readiness = {}; STATE.exAdapt = {}; STATE.exProg = {}; delete STATE.comeback; STATE.logs = {}; STATE.progressPtr = 0;
     STATE.settings.voice = false;
     openPlayer(); await new Promise(r => setTimeout(r, 200));
     let guard = { open: !!PLAYER };
@@ -336,7 +343,9 @@ export default async function run() {
   t.ok('D a movement whose measured best went up is listed as improved', rev.improved.includes('pushup') && !rev.stalled.includes('pushup'), rev);
   t.ok('D a movement short twice is listed as stalled, not improved', rev.stalled.includes('squat') && !rev.improved.includes('squat'), rev);
   t.ok('D with the planned sessions done, the focus is the stalled move', rev.focusKey === 'stalled' && /Squat/i.test(rev.focus), rev.focus);
-  t.ok('D the review sheet shows all three parts', /Improved/.test(rev.sheet) && /Stalled/.test(rev.sheet) && /Next week/.test(rev.sheet), rev.sheet.slice(0, 300));
+  /* The section labels are upper-cased by CSS, and innerText reports the
+     rendered case — so the match ignores case. */
+  t.ok('D the review sheet shows all three parts', /Improved/i.test(rev.sheet) && /Stalled/i.test(rev.sheet) && /Next week/i.test(rev.sheet), rev.sheet.slice(0, 400));
   t.eq('D opening it marks this week as seen', rev.seen, true);
   const rev2 = await page.evaluate(() => { STATE.profile.days = [1, 2, 4, 5, 6]; const R = weekReview(todayISO()); return { k: R.focusKey, f: R.focus }; });
   t.ok('D too few sessions makes consistency the focus, ahead of everything else', rev2.k === 'consistency' && /5 sessions/.test(rev2.f), rev2);
@@ -347,7 +356,7 @@ export default async function run() {
     STATE.readiness = {};
     const ceil = progressionCeiling(id);
     STATE.liftLog = [{ exId: id, date: isoPlusDays(todayISO(), -30), loadKg: 20, reps: ceil, rir: 3 }];
-    const stale = loadProgression(id, { cycle: 0, week: 1 });
+    const stale = { ...loadProgression(id, { cycle: 0, week: 1 }), stale: liftStale(lastLift(id)) };
     STATE.liftLog = [{ exId: id, date: isoPlusDays(todayISO(), -3), loadKg: 20, reps: ceil, rir: 3 }];
     const fresh = loadProgression(id, { cycle: 0, week: 1 });
     STATE.liftLog = [];
@@ -477,8 +486,15 @@ export default async function run() {
   g.ok('G4 a copy with a hash no longer listed is pruned and fetched again', lsit === revMap['ex-lsit.jpg'] && srv.hits('/ex-lsit.jpg') - before4 === 1, { lsit, hits: srv.hits('/ex-lsit.jpg') - before4 });
 
   /* G5: activation keeps an older cache that still holds pictures (for the
-     drain) and deletes one that holds nothing worth keeping. */
-  const act = await pg.evaluate(async () => {
+     drain) and deletes one that holds nothing worth keeping. The app page
+     asks for a top-up on every controller change, and that top-up drains the
+     cache this is trying to observe — the first run of this block failed on
+     exactly that. So the app page closes, and the activation is driven from a
+     page that runs none of the app's code. */
+  await pg.close();
+  const pg2 = await ctx.newPage();
+  await pg2.goto(base + 'privacy.html', { waitUntil: 'domcontentloaded' });
+  const act = await pg2.evaluate(async () => {
     const withMedia = await caches.open('coreforge-v2');
     await withMedia.put('./ex-plank.jpg', new Response('x'));
     await caches.open('coreforge-v3');
