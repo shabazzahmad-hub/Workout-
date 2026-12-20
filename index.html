@@ -4358,7 +4358,7 @@ function navToHash(h){
   }catch(e){}
 }
 /* v547: REDUCED MOTION REACHES THE SCRIPT. The CSS sets scroll-behavior:auto
-   under prefers-reduced-motion, but an explicit behavior:'smooth' passed to
+   under prefers-reduced-motion, but an explicit smooth behaviour passed to
    scrollIntoView() overrides the stylesheet, so four jumps still animated for
    an athlete who had asked the phone not to. */
 function motionOK(){try{return !(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){return true;}}
@@ -9442,7 +9442,7 @@ function liftBoardHTML(){
         <div style="min-width:0"><b class="sm">${nm}</b>
           <div class="tiny muted">Heaviest <b style="color:var(--ink)">${show(s.heavy.loadKg)} ${u}</b> · ${plural(s.sets,'set')} logged${up!=null?` · <b style="color:${up>=0?'var(--green)':'var(--muted)'}">${up>=0?'+':''}${up}%</b> since your first`:''}</div>
           ${est?`<div class="tiny" style="margin-top:2px">${est}</div>`:''}</div>
-        ${sparkSVG(s.curve,EX[s.exId].name+' estimated one-rep max over '+s.curve.length+' days, from '+show(s.curve[0])+' to '+show(s.curve[s.curve.length-1])+' '+u)}
+        ${sparkSVG(s.curve,EX[s.exId].name+' estimated one-rep max over '+plural(s.curve.length,'day')+', from '+show(s.curve[0])+' to '+show(s.curve[s.curve.length-1])+' '+u)}
       </div>`;
     });
     return h+`</div>`;
@@ -9781,7 +9781,7 @@ function plEnterWork(){
   plClear();
   plSaveResume();
   const m=plCur();const ex=EX[m.exId];const isTime=m.unit==='time';
-  try{plAnnounce((ex&&ex.name||'Next move')+'. Set '+(PLAYER.s+1)+' of '+m.sets+'. '+(isTime?fmtTime(m.target):m.target+' reps')+'.');}catch(e){}
+  try{plAnnounce((ex&&ex.name||'Next move')+'. Set '+(PLAYER.s+1)+' of '+m.sets+'. '+(isTime?fmtTime(m.target):plural(m.target,'rep'))+'.');}catch(e){}
   try{mediaSessionTitle(ex&&ex.name,'Set '+(PLAYER.s+1)+' of '+m.sets);}catch(e){}
   PLAYER.phase='work';PLAYER.phaseAt=monoNow();PLAYER.deadline=0;   // the timed branch sets its own below; a rep set must not inherit the rest's
   PLAYER.grindSaid=false;   // one acknowledgement per effort; a repeat is a nag
@@ -9965,7 +9965,7 @@ function plEnterRest(dur,type){
      rest could read 85 s after four real minutes. The session clock was already
      derived from a timestamp; these were not. */
   plClear();PLAYER.phase='rest';PLAYER.phaseAt=monoNow();PLAYER.remain=Math.max(1,dur|0);PLAYER.total=PLAYER.remain;
-  try{plAnnounce('Rest, '+PLAYER.remain+' seconds.');}catch(e){}
+  try{plAnnounce('Rest, '+plural(PLAYER.remain,'second')+'.');}catch(e){}
   try{mediaSessionTitle('Rest · '+fmtTime(PLAYER.remain),'CoreForge');}catch(e){}
   PLAYER.deadline=monoNow()+PLAYER.remain*1000;
   const m=plCur();let lead,rx,nextEx;
@@ -11964,8 +11964,8 @@ function ivPaintPaused(){
 }
 function ivRenderStep(idx){
   const step=INTV.seq[idx];const ex=EX[step.exId]||{name:'Work',region:'cardio',img:''};const isWork=step.type==='work';
-  try{plAnnounce((isWork?ex.name:'Rest')+', '+(step.secs|0)+' seconds.');}catch(e){}
-  try{mediaSessionTitle(isWork?ex.name:'Rest',(step.secs|0)+' seconds');}catch(e){}
+  try{plAnnounce((isWork?ex.name:'Rest')+', '+plural(step.secs|0,'second')+'.');}catch(e){}
+  try{mediaSessionTitle(isWork?ex.name:'Rest',plural(step.secs|0,'second'));}catch(e){}
   /* SKIP IS GONE ON A GRINDER AND STOP IS NOT, and the split is the whole
      safety argument. Skipping a station is what breaks an unbroken effort,
      so the button that does it has no place here. Stopping is never removed
@@ -16716,7 +16716,7 @@ function exRecordHTML(exId){
   const s=exRecordStats(exId);
   if(!s.best&&!s.done&&!s.lift)return '';
   const parts=[];
-  if(s.best)parts.push(`Best <b style="color:var(--gold)">${ex.unit==='time'?fmtTime(s.best):s.best+' reps'}</b>`);
+  if(s.best)parts.push(`Best <b style="color:var(--gold)">${ex.unit==='time'?fmtTime(s.best):plural(s.best,'rep')}</b>`);
   if(s.done)parts.push(`done <b>${plural(s.done,'time')}</b>`);
   if(s.last)parts.push(`last on <b>${_ve(s.last)}</b>`);
   if(s.lift&&s.lift.loadKg!=null)parts.push(`last load <b>${r1(loadShow(s.lift.loadKg))} ${loadUnit()}${s.lift.reps?' × '+s.lift.reps:''}</b>`);
@@ -16800,7 +16800,7 @@ function printWeekSessions(){
 }
 function printWeekHTML(){
   const ss=printWeekSessions();
-  const rx=m=>m.sets+' × '+(m.unit==='time'?fmtTime(m.target):m.target+' reps')+(m.rest?' · rest '+fmtTime(m.rest):'');
+  const rx=m=>m.sets+' × '+(m.unit==='time'?fmtTime(m.target):plural(m.target,'rep'))+(m.rest?' · rest '+fmtTime(m.rest):'');
   return `<div class="pw-sheet"><h1 style="font-size:20px;margin:0 0 4px">CoreForge · the week ahead</h1>
     <div style="font-size:12px;margin:0 0 12px;opacity:.75">Printed ${_ve(todayISO())} · ${plural(ss.length,'session')}. Tick each set as you go.</div>
     ${ss.map((s,i)=>`<div class="pw-sess" style="margin:0 0 14px;break-inside:avoid">
