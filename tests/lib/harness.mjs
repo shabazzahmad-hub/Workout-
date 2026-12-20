@@ -29,8 +29,14 @@ const TYPES = {
    a real server. srv.fail500(pathSuffix) turns it on; srv.failClear() off. */
 export async function serve(root = SERVE_ROOT) {
   let fail = null;
+  /* How many times each path reached the ORIGIN (v549). A request the service
+     worker answers from its cache never gets here, so this is the one count
+     that can prove a picture was NOT downloaded again — a fetch measured from
+     the page goes through the worker and cannot tell. */
+  const hits = new Map();
   const srv = http.createServer((rq, rs) => {
     let p = rq.url.split('?')[0];
+    hits.set(p, (hits.get(p) || 0) + 1);
     /* Any directory path serves its index.html — that is what GitHub Pages
        does, and the Command app's precache list opens with './', which under
        /command/ is a directory request. Mapping only the exact root left that
@@ -51,6 +57,7 @@ export async function serve(root = SERVE_ROOT) {
   });
   srv.fail500 = suffix => { fail = suffix; };
   srv.failClear = () => { fail = null; };
+  srv.hits = pathname => hits.get(pathname) || 0;
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   return { srv, port: srv.address().port };
 }

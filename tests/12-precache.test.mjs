@@ -313,10 +313,12 @@ export default async function run() {
   /* How much had it pulled by the time it was usable? The page itself requests
      images for the screen it is showing, so this is not zero — it just must not
      be the whole 191. */
-  const atActivation = await page.evaluate(async () => {
-    const c = await caches.open((await caches.keys()).find(k => k.startsWith('coreforge-')) || '');
-    return (await c.keys()).length;
-  });
+  /* v549: the pack is two caches now — the version's own and the media cache
+     that outlives it — so every count here is their sum. */
+  const packCount = `(async () => { let n = 0;
+    for (const k of (await caches.keys()).filter(k => /^coreforge-v\\d+$/.test(k) || k === 'coreforge-media-1'))
+      n += (await (await caches.open(k)).keys()).length; return n; })()`;
+  const atActivation = await page.evaluate(packCount);
   t.ok('the cache at activation holds the shell, not the library',
     atActivation < 60, { cachedAtActivation: atActivation });
 
@@ -335,20 +337,16 @@ export default async function run() {
   }));
   t.ok('the background top-up reports completion', finished.phase === 'complete', finished);
 
-  const after = await page.evaluate(async () => {
-    const key = (await caches.keys()).find(k => k.startsWith('coreforge-'));
-    const c = await caches.open(key);
-    const keys = await c.keys();
-    return { count: keys.length, key };
-  });
+  const after = { count: await page.evaluate(packCount) };
   t.ok('everything ends up cached', after.count >= 185, after);
   t.ok('and it grew well past what the install held', after.count > atActivation + 100,
     { atActivation, after: after.count });
 
   /* ---- it resumes rather than starting over ------------------------------ */
   const resumed = await page.evaluate(async () => {
-    const key = (await caches.keys()).find(k => k.startsWith('coreforge-'));
-    const c = await caches.open(key);
+    /* The pictures live in the media cache (v549), so that is where an eviction
+       or an aborted install leaves the holes. */
+    const c = await caches.open('coreforge-media-1');
     // evict a handful, as an eviction or an aborted install would
     const victims = ['./ex-burpee.jpg', './ex-pullup.jpg', './ex-dips.jpg', './ex-lsit.jpg'];
     for (const v of victims) await c.delete(v);
@@ -392,8 +390,7 @@ export default async function run() {
 
   /* ---- an asset the tail has not reached is still cached on first view --- */
   const onDemand = await page.evaluate(async () => {
-    const key = (await caches.keys()).find(k => k.startsWith('coreforge-'));
-    const c = await caches.open(key);
+    const c = await caches.open('coreforge-media-1');
     await c.delete('./ex-cossack.jpg');
     const gone = !(await c.match('./ex-cossack.jpg'));
     await fetch('./ex-cossack.jpg');            // exactly what an <img> would do
@@ -640,10 +637,15 @@ export default async function run() {
     })();
     t.ok('guard: sw.js really declares a big pack', declared > 200, { declared });
 
+    /* v549: the pictures live in a cache that outlives the version, so the pack
+       is the live version's cache PLUS that one. Counting the version cache
+       alone would read every picture as missing. */
     const count = () => pg.evaluate(async () => {
       const ks = await caches.keys();
-      const mine = ks.filter(k => /^coreforge-v\d+$/.test(k));
-      return mine.length ? (await (await caches.open(mine[0])).keys()).length : 0;
+      const mine = ks.filter(k => /^coreforge-v\d+$/.test(k) || k === 'coreforge-media-1');
+      let n = 0;
+      for (const k of mine) n += (await (await caches.open(k)).keys()).length;
+      return n;
     });
     /* The install is async — reading the count the instant the view paints
        gives 0 and fails on correct code. Wait for the tier to land. */

@@ -300,6 +300,9 @@
   .ex-name{font-size:15px;font-weight:850;line-height:1.2}
   .ex.done .ex-name{color:var(--muted);text-decoration:line-through}
   .ex-region{font-size:10.5px;color:var(--muted);margin-top:3px;font-weight:600}
+  .prog-note{font-size:11.5px;line-height:1.45;margin-top:7px;padding:8px 10px;border-radius:10px;background:var(--card2);color:var(--ink);border-left:3px solid var(--line2)}
+  .prog-note.up{border-left-color:var(--green)}
+  .prog-note.down{border-left-color:var(--gold)}
   .ex-rx{text-align:right;flex:0 0 auto}
   .ex-rx .big{font-size:15px;font-weight:900;color:var(--fire-l);white-space:nowrap}
   .ex-rx .sub{font-size:10px;color:var(--muted);margin-top:2px;font-weight:700}
@@ -611,7 +614,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='548';
+const APP_VERSION='549';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -2172,7 +2175,9 @@ async function prunePhotoBlobs(keepIds,opts){
   const keep=new Set((keepIds||[]).map(String));
   if(!(opts&&opts.snapshots===false))_snapshotPhotoIds().forEach(id=>keep.add(id));
   (await idbKeys()).forEach(k=>{const s=String(k);
-    if(s.slice(0,3)==='ph_'&&!keep.has(s.slice(3)))idbDel(s);});
+    if(s.slice(0,3)==='ph_'&&!keep.has(s.slice(3)))idbDel(s);
+    /* v549: a thumbnail goes with its photo. */
+    if(s.slice(0,4)==='pht_'&&!keep.has(s.slice(4)))idbDel(s);});
 }
 let saveT=null;
 /* The revision this tab last SYNCED with — loaded, adopted, or wrote itself.
@@ -6113,6 +6118,7 @@ function workoutTabHTML(sess,log,doneCount,totalCount,wkNum){
   h+=deloadBanner();
   h+=catchUpBanner();
   h+=weeklyBannerHTML();
+  h+=reviewBannerHTML();
   /* These are about TODAY and must render every day. They were inside the
      `dayInWeek===0` branch below, which exists for the weekly overload note —
      later additions were appended into it one at a time and inherited a
@@ -8302,6 +8308,7 @@ function exCardHTML(m,log,idx){
         <div class="ex-name">${ex.name}</div>
         <div class="ex-region">${(m.focus||m.focusPick)?'<span class="tag" style="background:var(--fire-l);color:var(--accInk);font-weight:800">🎯 Your focus</span> ':''}${m.kit?'<span class="tag" style="background:var(--card2);font-weight:800">🏋️ Your kit</span> ':''}${m.kept?'<span class="tag" style="background:var(--card2);font-weight:800">✔ Already started</span> ':''}<span class="tag ${ex.region}">${ex.region}</span> &nbsp;${m.sets} × ${targetStr}</div>
         ${sideSwitch(m.exId)?`<div class="tiny" style="margin-top:3px;font-weight:800;color:var(--gold)">🔄 One side at a time — switch halfway through EACH set</div>`:''}
+        ${progBadgeHTML(m.exId)}
       </div>
       <div class="ex-rx"><div class="big">${m.sets}×${m.unit==='time'?fmtTime(m.target):m.target}</div><div class="sub">rest ${m.rest}s${m.tempo?' · '+_ve(m.tempo):''}</div></div>
     </div>
@@ -8330,6 +8337,7 @@ function wireToday(){
         else if(act==='rest')openExerciseTimer(exId);
         else if(act==='info')openExerciseInfo(exId);
         else if(act==='swap')openSwapSheet(exId);
+        else if(act==='keep')keepOldNumber(exId);
       };
     });
   });
@@ -8413,7 +8421,7 @@ function saveActual(exId,forced){
     if(forced===null){
       /* Skipping means "as prescribed" — recorded explicitly so a skipped entry
          is distinguishable from a day the athlete never answered. */
-      st.actual=st.actual||null;st.actualSkipped=1;
+      st.actual=st.actual||null;st.actualSkipped=1;delete st.typed;
     }else{
       /* An entered 0 is a MEASURED result, not a blank. The sheet's own copy
          says "If you got fewer, say so — the next block scales off the truth,
@@ -8436,7 +8444,7 @@ function saveActual(exId,forced){
       if(raw!==''&&isFinite(v)&&v>actualCeiling(_tgt)){
         toast(_tgt>0?('That is far past the '+_tgt+' asked for. Enter what you actually did.')
                     :'That is far past any recorded result. Enter what you actually did.',4000);return;}
-      if(raw!==''&&isFinite(v)){st.actual=v;delete st.actualSkipped;}
+      if(raw!==''&&isFinite(v)){st.actual=v;delete st.actualSkipped;st.typed=1;}
     }
     save();
   }
@@ -8549,6 +8557,9 @@ function snapshotForUndo(p,key){
       at:Date.now(), date:todayISO(),
       log:log?JSON.parse(JSON.stringify(log)):null,
       adapt:(typeof STATE.adapt==='number')?STATE.adapt:1,
+      /* v549: a commit can step a movement up or down, so undo puts that back too. */
+      exAdapt:JSON.parse(JSON.stringify(STATE.exAdapt||{})),
+      exProg:JSON.parse(JSON.stringify(STATE.exProg||{})),
       weekFeel:Array.isArray(STATE.weekFeel&&STATE.weekFeel[key])?STATE.weekFeel[key].slice():null,
       comeback:STATE.comeback?JSON.parse(JSON.stringify(STATE.comeback)):null,
       achievements:JSON.parse(JSON.stringify(STATE.achievements||{})),
@@ -8572,6 +8583,8 @@ function undoSession(){
     if(u.log)STATE.logs[u.ptr]=JSON.parse(JSON.stringify(u.log));
     else delete STATE.logs[u.ptr];
     STATE.adapt=u.adapt;
+    if(u.exAdapt&&typeof u.exAdapt==='object')STATE.exAdapt=JSON.parse(JSON.stringify(u.exAdapt));
+    if(u.exProg&&typeof u.exProg==='object')STATE.exProg=JSON.parse(JSON.stringify(u.exProg));
     if(u.key){
       if(u.weekFeel)STATE.weekFeel[u.key]=u.weekFeel.slice();
       else delete STATE.weekFeel[u.key];
@@ -8638,6 +8651,10 @@ function _commitSession(feel){
     try{render();}catch(e){}
     return;
   }
+  /* Read BEFORE the comeback ease below is spent: a session done under the
+     ease is an eased session, and must not earn a step up off it. */
+  let _easing=true;
+  try{_easing=!!((typeof deloadOn==='function'&&deloadOn(pos))||(typeof comebackEaseActive==='function'&&comebackEaseActive()));}catch(e){_easing=true;}
   log.partial=work.setsAsked>0&&work.setsDone<work.setsAsked;
   log.setsDone=work.setsDone;log.setsAsked=work.setsAsked;
   STATE._undo=snapshotForUndo(p,pos.cycle+'-'+pos.week);
@@ -8685,6 +8702,12 @@ function _commitSession(feel){
   // fewer sets is not evidence the athlete is ready for more
   if(_short)d=Math.min(d,0.006);
   STATE.adapt=clamp((typeof STATE.adapt==='number'?STATE.adapt:1)+d,0.9,1.30);
+  /* v549: per-movement steps from what was MEASURED — see progressStep(). */
+  try{
+    let _rlow=true;try{_rlow=!(readinessMult()>=1);}catch(e){_rlow=true;}
+    let _safe=true;try{_safe=!!safeMode();}catch(e){_safe=true;}
+    applyProgression(p,{today:log.completedAt,safe:_safe,easing:_easing||!!_short||!!log.partial,readinessLow:_rlow});
+  }catch(e){console.error('[progression]',e);}
   _sessDay=null;   // measured; what follows is today's screen
   STATE.progressPtr=p+1;
   closeSheet();save();
@@ -9514,6 +9537,10 @@ function progressionCeiling(exId){
   if(!inLadder&&ex.equip&&ex.equip.length)return weightsTargetFor(exId);
   return prescribeCeiling(ex);
 }
+const LIFT_STALE_DAYS=14;
+function liftStale(row){
+  try{const age=daysSince(row&&row.date);return !(typeof age==='number'&&age>=0&&age<=LIFT_STALE_DAYS);}catch(e){return true;}
+}
 function loadProgression(exId,pos){
   try{
     const last=lastLift(exId);
@@ -9521,7 +9548,10 @@ function loadProgression(exId,pos){
     const metCeiling=last.reps!=null&&last.reps>=progressionCeiling(exId);
     const hadRoom=last.rir!=null&&last.rir>=2;
     const easing=(typeof deloadOn==='function'&&deloadOn(pos))||(typeof readinessMult==='function'&&readinessMult()<1);
-    const climbing=metCeiling&&hadRoom&&!easing;
+    /* v549: NO STEP UP OFF A STALE LIFT. Two weeks or more since the last
+       logged lift — or a row with no usable date — repeats the last load: the
+       first session back is not the session to add weight. */
+    const climbing=metCeiling&&hadRoom&&!easing&&!liftStale(last);
     return {lastLoadKg:last.loadKg,nextLoadKg:climbing?r1(last.loadKg+LOAD_STEP_KG):last.loadKg,climbing};
   }catch(e){return {lastLoadKg:null,nextLoadKg:null,climbing:false};}
 }
@@ -9535,7 +9565,7 @@ function openLiftLog(items){
     const pl=prev&&prev.loadKg!=null?r1(loadShow(prev.loadKg)):'';
     const pr=prev&&prev.reps!=null?prev.reps:(m.unit==='reps'?m.target:'');
     const lp=loadProgression(m.exId,pos);
-    const aim=lp.lastLoadKg!=null?`<span class="tiny" style="color:var(--gold)"> · aim for ${r1(loadShow(lp.nextLoadKg))} ${u}${lp.climbing?' 📈':''}</span>`:'';
+    const aim=lp.lastLoadKg!=null?`<span class="tiny" style="color:var(--gold)"> · aim for ${r1(loadShow(lp.nextLoadKg))} ${u}${lp.climbing?' 📈':''}${(prev&&liftStale(prev))?' (first time back in a while, so the same load)':''}</span>`:'';
     return `<div style="padding:8px 0;border-top:1px solid var(--line)">
       <div class="sm"><b>${_ve(ex.name)}</b>${prev?`<span class="tiny muted"> · last time ${prev.loadKg!=null?r1(loadShow(prev.loadKg))+' '+u+' × ':''}${prev.reps||'—'}</span>`:'<span class="tiny muted"> · first time</span>'}${aim}</div>
       <div class="row" style="gap:8px;margin-top:5px">
@@ -9922,6 +9952,18 @@ function plAfterSet(){
   // never made it into the log — but it must not block plClear()/plS() below.
   let logIssue=false;
   if(!PLAYER.free){try{markSetFromTimer(m.exId,{deferPR:true});}catch(e){logIssue=true;}}
+  /* v549: EVERY SET IT MEASURED, NOT ONLY THE LAST. `actual` is one number
+     written on the final set, and it falls back to the TARGET when nothing
+     was counted — so it cannot tell a set the player counted from one it
+     assumed. Progression must only ever read a measurement, so the count of
+     each set measured in a work phase is kept beside it, by set. A set marked
+     from GET READY measured nothing and leaves its slot empty. */
+  if(!PLAYER.free&&_fromWork){try{const _st=ensureLog().ex[m.exId];
+    const _n=(m.unit==='time')?Math.round(PLAYER.total-PLAYER.remain):PLAYER.repN;
+    if(_st&&typeof _n==='number'&&isFinite(_n)&&_n>=0&&PLAYER.s<ITEM_SETS_MAX){
+      if(!Array.isArray(_st.counts))_st.counts=[];
+      _st.counts[PLAYER.s]=Math.min(_n,actualCeiling(m.target));save();}
+  }catch(e){}}
   /* The player knows exactly how many reps it counted, so it can record the
      truth without asking — only the timed holds and the rep sets the athlete
      cut short need a number, and plTickRep already has it. */
@@ -9975,6 +10017,8 @@ function plAfterSet(){
   }
   else plEnterDone();
 }
+/* v549: when the rest line is spoken — see the end of plEnterRest(). */
+const REST_CUE_SPEAK_MIN=15, REST_CUE_SPEAK_LEFT=10, REST_CUE_DELAY_MS=4000;
 function plEnterRest(dur,type){
   /* Anchored to the wall clock. `remain--` once per interval drifts badly
      under Chrome's intensive throttling (timers drop to ~1/min after five
@@ -9989,12 +10033,25 @@ function plEnterRest(dur,type){
   if(type==='set'){const ex=EX[m.exId];nextEx=ex;lead='Next set';rx='Set '+(PLAYER.s+1)+' of '+m.sets+' · '+(m.unit==='time'?fmtTime(m.target):plural(m.target,'rep'));}
   else{const nm=PLAYER.items[PLAYER.i+1];const nex=EX[nm.exId];nextEx=nex;lead='Up next';rx=nm.sets+' × '+(nm.unit==='time'?fmtTime(nm.target):plural(nm.target,'rep'));}
   const rate=(type==='ex'&&!PLAYER.free)?ratingChipsHTML(m.exId):'';
+  /* v549: THE COACH BETWEEN SETS. This line read "Breathe. Shake it out." on
+     every rest of every session. It now says something about THIS athlete:
+     a set that came in short, last time's numbers, or the movement's own form
+     cues — see restCueFor(). */
+  let cue=REST_CUES.rest;
+  try{
+    let just=null;
+    if(type==='set'&&!PLAYER.free){const _st=(STATE.logs[STATE.progressPtr]||{ex:{}}).ex[m.exId];
+      const _c=_st&&Array.isArray(_st.counts)?_st.counts[PLAYER.s-1]:null;
+      if(typeof _c==='number')just={n:_c,t:m.target,unit:m.unit};}
+    cue=restCueFor(type==='set'?m.exId:PLAYER.items[PLAYER.i+1].exId,{justDone:just,nth:PLAYER.setsDone||0});
+  }catch(e){cue=REST_CUES.rest;}
+  PLAYER.restCue=cue;
   $('#plBody').innerHTML=`
     <div class="pl-region"><span class="tag cardio">REST</span>
       <span class="pl-set">${lead} · ${rx}</span></div>
     <div class="pl-name">${nextEx.name}</div>
     ${plRingHTML('var(--fire-l)',nextEx,'rest')}
-    <div class="pl-coach" id="plCoach">Breathe. Shake it out.</div>
+    <div class="pl-coach" id="plCoach">${_ve(cue)}</div>
     ${rate}
     <div class="pl-actions">
       <button class="btn ghost" onclick="playerAddRest()">+15s</button>
@@ -10010,6 +10067,15 @@ function plEnterRest(dur,type){
      on the tap, not up to a heartbeat later. */
   try{voiceCmdSync();}catch(e){}
   if(PLAYER.running)PLAYER.tid=setInterval(plTickRest,1000);else plS('#plToggle','Resume');
+  /* Spoken once, after the rest's own opening line has had time to finish, and
+     only when enough rest remains that it ends well before the 3-2-1 — a cue
+     that runs into the end-of-rest beeps is worse than none. */
+  if(STATE.settings.voice!==false&&PLAYER.remain>=REST_CUE_SPEAK_MIN&&cue!==REST_CUES.rest){
+    const _at=PLAYER.phaseAt;
+    setTimeout(()=>{try{
+      if(PLAYER&&PLAYER.phase==='rest'&&PLAYER.phaseAt===_at&&PLAYER.running&&PLAYER.remain>=REST_CUE_SPEAK_LEFT)coachSpeak(cue);
+    }catch(e){}},REST_CUE_DELAY_MS);
+  }
 }
 function plTickRest(){
   if(!PLAYER)return;
@@ -12613,7 +12679,7 @@ function assessNav(dir){
    rated "too easy" a few times sat 25% above its anchored prescription across
    every subsequent re-test — re-testing already measures that improvement, so
    keeping the multiplier counted the same gain twice, all year. */
-function rebaseAdapt(){STATE.adapt=1;STATE.exAdapt={};}
+function rebaseAdapt(){STATE.adapt=1;STATE.exAdapt={};STATE.exProg={};}
 /* ---- A bad day is not a new baseline -------------------------------------
    A re-test rewrites every target for the next six weeks. It is also a maximal
    effort battery, which means it is exquisitely sensitive to things that have
@@ -17003,7 +17069,7 @@ function _renderProgressPaint(){
   if(STATE.baseline)h+=bestStreakHTML();   // v547
   h+=todayActivityHTML();
   h+=readinessTrendHTML();   // v547
-  h+=`<button class="btn ghost" style="margin:0 0 8px" onclick="weeklyRecap()">🎙️ Weekly recap — hear it from your coach</button>`;
+  h+=`<button class="btn ghost" style="margin:0 0 8px" onclick="weeklyRecap()">📋 Weekly review — what improved, what stalled, next week's focus</button>`;
   h+=`<button class="btn ghost" style="margin:0 0 12px" onclick="openStandards()">🏅 Strength standards &amp; 1RM calculator</button>`;
   // core score ring + level
   if(STATE.baseline){
@@ -17426,7 +17492,7 @@ function photosHTML(){
   if(ps.length){
     h+=`<div class="section-label" style="margin:16px 3px 8px">All photos (${ps.length})</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-        ${ps.map(p=>`<div style="position:relative"><img class="ph-img" alt="" data-pid="${_ve(p.id)}" onclick="viewPhoto(${_ve(JSON.stringify(String(p.id)))})" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--card2);cursor:pointer"><div class="tiny muted" style="text-align:center;margin-top:2px">${p.date?_ve(String(p.date).slice(5)):'no date'} ${poseOf(p)[0].toUpperCase()}</div></div>`).join('')}
+        ${ps.map(p=>`<div style="position:relative"><img class="ph-img" alt="" data-thumb="1" data-pid="${_ve(p.id)}" onclick="viewPhoto(${_ve(JSON.stringify(String(p.id)))})" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--card2);cursor:pointer"><div class="tiny muted" style="text-align:center;margin-top:2px">${p.date?_ve(String(p.date).slice(5)):'no date'} ${poseOf(p)[0].toUpperCase()}</div></div>`).join('')}
       </div>`;
   }else{
     h+=`<div class="note info" style="margin-top:12px;margin-bottom:0">No photos yet — a front, side &amp; back shot today becomes your baseline. The mirror lies; photos don't.</div>`;
@@ -17469,6 +17535,8 @@ function _storePhoto(file,pose,n){
         idbPut('ph_'+id,data).then(stored=>{
           if(!stored)return resolve('store');
           STATE.photos.push({id,date:todayISO(),pose});
+          /* v549: the grid's own small copy, written beside the picture. */
+          _downscale(data,PHOTO_THUMB_PX,0.72).then(t=>{if(photoData(t)&&t!==data)idbPut('pht_'+id,t);}).catch(()=>{});
           resolve(true);
         });
       };
@@ -17506,10 +17574,27 @@ async function onPhotoPicked(e){
     :'This browser has no picture store, so '+unstored+' photo'+(unstored===1?'':'s')+' could not be saved. Private browsing usually blocks it.',7000);
 }
 
+/* v549: THE GRID SHOWS THUMBNAILS. Every tile decoded the full 1000 px
+   picture, so a year of weekly photos was a few hundred megabytes of bitmaps
+   on a phone that kills a tab long before that. The grid reads a small copy
+   (pht_), built once from the full picture the first time it is missing; the
+   viewer and the comparison still read the full one. A thumbnail is derived
+   data: it never goes in a backup, and it is pruned with its photo. */
+const PHOTO_THUMB_PX=360;
 async function hydratePhotos(){
   const imgs=$$('#v-progress .ph-img');
   for(const el of imgs){
     const id=el.getAttribute('data-pid');if(!id||el._loaded)continue;
+    if(el.getAttribute('data-thumb')==='1'){
+      const t=photoData(await idbGet('pht_'+id));
+      if(t){el.src=t;el._loaded=true;continue;}
+      const full=photoData(await idbGet('ph_'+id));if(!full)continue;
+      let made=null;try{made=await _downscale(full,PHOTO_THUMB_PX,0.72);}catch(e){made=null;}
+      const ok=photoData(made)&&made!==full;
+      el.src=ok?made:full;el._loaded=true;
+      if(ok)idbPut('pht_'+id,made);
+      continue;
+    }
     const data=photoData(await idbGet('ph_'+id));if(data){el.src=data;el._loaded=true;}
   }
 }
@@ -17584,7 +17669,7 @@ async function viewPhoto(id){
 }
 function deletePhoto(id){
   if(!confirm('Delete this photo?'))return;
-  idbDel('ph_'+id);
+  idbDel('ph_'+id);idbDel('pht_'+id);
   STATE.photos=(STATE.photos||[]).filter(p=>p.id!==id);
   save();closeSheet();renderProgress();
 }
@@ -18469,9 +18554,26 @@ function weeklyRecap(){
   const total=(typeof sessionsDoneCount==='function')?sessionsDoneCount():0;
   const lines=[`${wk} workout${wk===1?'':'s'} this week`,`${streak}-day streak`,total?plural(total,'total session'):'',drop>0?`Waist down ${drop}${wu}`:'',gain>0?`Core Score up ${gain}`:''].filter(Boolean);
   _recapSpeak=`Weekly recap. You trained ${wk} time${wk===1?'':'s'} this week${streak>=3?', on a '+streak+' day streak':''}. ${drop>0?'Your waist is down '+drop+' '+(wu==='in'?'inches':'centimetres')+'. ':''}${gain>0?'Core score up '+gain+'. ':''}${wk>=5?'Outstanding consistency — keep the fire burning.':(wk>=3?'Solid work — push for one more next week.':'Let us stack more sessions next week. You have got this.')}`;
-  _share={t:'Weekly Recap',s:'',l:lines};
-  openSheet(`<h3>🎙️ Weekly recap</h3>
-    <div class="card pad" style="margin-top:6px">${lines.map(l=>`<div class="kv"><span>${l}</span></div>`).join('')}</div>
+  /* v549: the review — what moved, what is stuck, one focus. */
+  let R=null;try{R=weekReview();}catch(e){R=null;}
+  markReviewSeen();
+  const fmtV=(v,u)=>v==null?'—':(u==='time'?fmtTime(v):String(v));
+  let rv='';
+  if(R){
+    rv+=`<div class="section-label" style="margin:14px 3px 6px">Improved · last 7 days</div><div class="card pad">`+
+      (R.improved.length?R.improved.slice(0,3).map(x=>`<div class="kv"><span>${_ve(x.name)}</span><b>${x.from!=null&&x.to!=null&&x.to>x.from?fmtV(x.from,x.unit)+' → '+fmtV(x.to,x.unit):'stepped up'}</b></div>`).join('')
+        :`<div class="tiny muted">Nothing measured moved up yet. Sets logged in the guided player fill this in.</div>`)+`</div>`;
+    rv+=`<div class="section-label" style="margin:14px 3px 6px">Stalled</div><div class="card pad">`+
+      (R.stalled.length?R.stalled.slice(0,3).map(x=>`<div class="kv"><span>${_ve(x.name)}</span><span class="tiny muted">${_ve(x.why)}</span></div>`).join('')
+        :`<div class="tiny muted">Nothing stalled.</div>`)+`</div>`;
+    rv+=`<div class="section-label" style="margin:14px 3px 6px">Next week's focus</div><div class="note fire" style="margin:0">${_ve(R.focus)}</div>`;
+    if(R.readiness&&R.readiness.avg!=null)rv+=`<div class="tiny muted" style="margin-top:8px">Readiness check-ins averaged ${R.readiness.avg}${R.readiness.prev!=null?' (the week before: '+R.readiness.prev+')':''}.</div>`;
+    _recapSpeak+=(R.improved.length?' Improved: '+R.improved.slice(0,3).map(x=>x.name).join(', ')+'.':'')+(R.stalled.length?' Stalled: '+R.stalled.slice(0,2).map(x=>x.name).join(', ')+'.':'')+' Next week: '+R.focus;
+    lines.push('Focus: '+R.focus);
+  }
+  _share={t:'Weekly Review',s:'',l:lines};
+  openSheet(`<h3>📋 Weekly review</h3>
+    <div class="card pad" style="margin-top:6px">${lines.filter(l=>l.indexOf('Focus: ')!==0).map(l=>`<div class="kv"><span>${l}</span></div>`).join('')}</div>${rv}
     <button class="btn primary" style="margin-top:12px" onclick="coachSpeak(_recapSpeak,true)">🔊 Hear it again</button>
     <button class="btn ghost" style="margin-top:8px" onclick="shareLast()">📤 Share</button>
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Close</button>`);
@@ -21303,10 +21405,272 @@ function rateExercise(exId,kind,btn){
   if(!STATE.exAdapt)STATE.exAdapt={};
   const cur=STATE.exAdapt[exId]||1;
   const f=kind==='easy'?1.05:(kind==='hard'?0.93:1.0);
-  STATE.exAdapt[exId]=clamp(cur*f,EXADAPT_MIN,EXADAPT_MAX);save();
+  STATE.exAdapt[exId]=clamp(cur*f,EXADAPT_MIN,EXADAPT_MAX);
+  /* v549: "too hard" is the athlete's word, and it outranks an automatic step
+     up: none for a week. */
+  if(kind==='hard'){try{if(!STATE.exProg||typeof STATE.exProg!=='object')STATE.exProg={};
+    const r=STATE.exProg[exId]||{};
+    STATE.exProg[exId]=Object.assign({d:0,why:'',at:todayISO()},r,{hold:isoPlusDays(todayISO(),PROG_HOLD_DAYS)});}catch(e){}}
+  save();
   const row=document.getElementById('rateRow');if(row)row.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
   if(btn)btn.classList.add('on');haptic(8);
   toast(kind==='easy'?'Noted — heavier next time 💪':(kind==='hard'?'Noted — easing that one':'Locked in ✓'));
+}
+/* ===================== ADAPTIVE PROGRESSION (v549) =====================
+   prescribe() already moves every number from the feel chip (adapt), today's
+   readiness, the deload calendar, a comeback ease, the goal and safe mode.
+   What it never read was what the athlete actually DID on a movement. This
+   reads it — and moves the same per-movement lever the rating chips move
+   (STATE.exAdapt, inside its own band), so nothing new compounds with the
+   multipliers already there.
+
+   ONLY A MEASUREMENT COUNTS. The guided player's per-set count from a work
+   phase, or a number the athlete typed. A set that fell back to the target
+   measured nothing, and ten sessions of it move nothing.
+
+   Down is allowed whenever two of the last three measured sessions came in
+   short, the latest among them. Up needs every set hit in the last two
+   measured sessions, close together, on the day of the second — and never
+   in safe mode, an eased session, low readiness, after a "too hard" rating,
+   or twice in one week. Anything unknown holds. Every step is recorded in
+   STATE.exProg with its reason, shown on Today, and can be undone in a tap. */
+const PROG_STEP=0.05, PROG_MISS=0.85, PROG_WINDOW_DAYS=14, PROG_MAX_GAP_DAYS=10,
+      PROG_UP_EVERY_DAYS=7, PROG_HOLD_DAYS=7, PROG_SHOW_DAYS=7, PROG_WHY_MAX=160;
+function isoPlusDays(iso,n){const d=new Date((isDateISO(iso)?iso:todayISO())+'T00:00:00');d.setDate(d.getDate()+n);return localISO(d);}
+function isoDiffDays(a,b){if(!isDateISO(a)||!isDateISO(b))return null;
+  return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000);}
+/* What one session MEASURED for one movement, one number per set. */
+function measuredSets(st,item){
+  try{
+    if(!st||typeof st!=='object'||!item)return [];
+    const ok=v=>typeof v==='number'&&isFinite(v)&&v>=0;
+    const sets=(typeof item.sets==='number'&&item.sets>0)?item.sets:ITEM_SETS_MAX;
+    if(Array.isArray(st.counts)){const c=st.counts.slice(0,sets).filter(ok);if(c.length)return c;}
+    if(st.typed===1&&ok(st.actual)){const n=setsDoneFor(st,item);return n>0?Array(n).fill(st.actual):[];}
+    return [];
+  }catch(e){return [];}
+}
+/* Every committed session that prescribed this movement, oldest first, read
+   from the prescription the session RECORDED (log.items), never rebuilt. */
+function exposuresFor(exId){
+  const out=[];
+  try{
+    const L=STATE.logs||{};
+    Object.keys(L).forEach(k=>{
+      const log=L[k];
+      if(!log||log.done!==true||!isDateISO(log.completedAt)||!Array.isArray(log.items))return;
+      const item=log.items.find(x=>x&&x.exId===exId);
+      if(!item||!(typeof item.target==='number'&&item.target>0))return;
+      out.push({key:+k,date:log.completedAt,target:item.target,sets:item.sets,unit:item.unit,
+        measured:measuredSets(log.ex&&log.ex[exId],item),feel:log.feel||null});
+    });
+  }catch(e){}
+  return out.sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:a.key-b.key));
+}
+/* The rule, and nothing but the rule: plain data in, a direction and a reason
+   out. ctx.safe / ctx.easing / ctx.readinessLow must be explicitly false for
+   a step up — an unknown is a hold. */
+function progressStep(hist,ctx){
+  try{
+    ctx=ctx||{};const today=ctx.today;
+    if(!Array.isArray(hist)||!isDateISO(today))return {d:0,why:'Not enough measured sets yet'};
+    const meas=hist.filter(h=>h&&isDateISO(h.date)&&typeof h.target==='number'&&h.target>0&&
+      Array.isArray(h.measured)&&h.measured.length&&h.measured.every(v=>typeof v==='number'&&isFinite(v)&&v>=0));
+    const recent=meas.filter(h=>{const g=isoDiffDays(h.date,today);return g!==null&&g>=0&&g<=PROG_WINDOW_DAYS;});
+    if(!recent.length)return {d:0,why:'Not enough measured sets yet'};
+    const latest=recent[recent.length-1];
+    if(latest.date!==today)return {d:0,why:'Steps only move on the day they are earned'};
+    const mean=h=>h.measured.reduce((a,b)=>a+b,0)/h.measured.length;
+    const miss=h=>mean(h)<h.target*PROG_MISS;
+    const last3=recent.slice(-3);
+    const misses=last3.filter(miss).length;
+    const cur=(typeof ctx.cur==='number'&&isFinite(ctx.cur))?ctx.cur:1;
+    if(miss(latest)&&last3.length>=2&&misses>=2){
+      if(cur<=EXADAPT_MIN)return {d:0,why:'Already at the easiest setting for this movement'};
+      return {d:-1,why:'Came in under '+Math.round(PROG_MISS*100)+'% of the target in '+misses+' of your last '+last3.length+' session'+(last3.length===1?'':'s')};
+    }
+    if(recent.length<2)return {d:0,why:'Needs two measured sessions within two weeks'};
+    const prev=recent[recent.length-2];
+    const hitAll=h=>typeof h.sets==='number'&&h.measured.length>=h.sets&&h.measured.every(v=>v>=h.target);
+    if(!(hitAll(prev)&&hitAll(latest)))return {d:0,why:'Holding until every set is hit twice'};
+    const gap=isoDiffDays(prev.date,latest.date);
+    if(gap===null||gap>PROG_MAX_GAP_DAYS)return {d:0,why:'Too long between sessions to step up'};
+    if(latest.feel==='hard')return {d:0,why:'You rated the session hard'};
+    if(ctx.safe!==false)return {d:0,why:'Your health check holds every session back'};
+    if(ctx.easing!==false)return {d:0,why:'An eased or shortened session does not earn a step up'};
+    if(ctx.readinessLow!==false)return {d:0,why:'Your readiness was low today'};
+    if(isDateISO(ctx.hold)&&isoDiffDays(today,ctx.hold)>0)return {d:0,why:'Held at your number until '+ctx.hold};
+    if(isDateISO(ctx.lastUp)){const g=isoDiffDays(ctx.lastUp,today);if(g!==null&&g<PROG_UP_EVERY_DAYS)return {d:0,why:'Already stepped up this week'};}
+    if(cur>=EXADAPT_MAX)return {d:0,why:'At the top of its range'};
+    return {d:1,why:'Hit every set in your last two sessions'};
+  }catch(e){return {d:0,why:''};}
+}
+/* Applied at commit, once per movement in the committed session. prescribe()
+   only ever does the one exAdaptFor() lookup it always did. */
+function applyProgression(p,ctx){
+  const out=[];
+  const log=STATE.logs&&STATE.logs[p];
+  if(!log||!Array.isArray(log.items))return out;
+  if(!STATE.exAdapt||typeof STATE.exAdapt!=='object')STATE.exAdapt={};
+  if(!STATE.exProg||typeof STATE.exProg!=='object'||Array.isArray(STATE.exProg))STATE.exProg={};
+  const seen={};
+  log.items.forEach(it=>{
+    if(!it||!EX[it.exId]||seen[it.exId])return;seen[it.exId]=1;
+    const exId=it.exId,rec=STATE.exProg[exId]||{},cur=exAdaptFor(exId);
+    /* Only what came AFTER the last step: the sessions that earned a step
+       cannot earn a second one. */
+    const hist=exposuresFor(exId).filter(h=>!(typeof rec.key==='number')||h.key>rec.key);
+    const r=progressStep(hist,{today:ctx.today,safe:ctx.safe,easing:ctx.easing,readinessLow:ctx.readinessLow,
+      hold:rec.hold,lastUp:rec.d===1?rec.at:null,cur});
+    if(r.d!==1&&r.d!==-1)return;
+    const to=clamp(Math.round(cur*(1+r.d*PROG_STEP)*10000)/10000,EXADAPT_MIN,EXADAPT_MAX);
+    if(Math.abs(to-cur)<1e-6)return;
+    STATE.exAdapt[exId]=to;
+    STATE.exProg[exId]={d:r.d,why:String(r.why).slice(0,PROG_WHY_MAX),at:ctx.today,key:p,from:cur,to};
+    out.push({exId,d:r.d});
+  });
+  return out;
+}
+/* Shown on Today for a week after the step, with the reason and a way out. */
+function progBadgeHTML(exId){
+  try{
+    const r=STATE.exProg&&STATE.exProg[exId];
+    if(!r||(r.d!==1&&r.d!==-1)||!isDateISO(r.at))return '';
+    const age=isoDiffDays(r.at,todayISO());
+    if(age===null||age<0||age>PROG_SHOW_DAYS)return '';
+    return `<div class="prog-note${r.d>0?' up':' down'}"><b>${r.d>0?'↑ Stepped up':'↓ Eased back'}</b> · ${_ve(r.why)}. Based on the sets you logged; you can change it.
+      <button class="btn sm ghost" data-act="keep" style="width:100%;margin-top:6px">Keep my old number</button></div>`;
+  }catch(e){return '';}
+}
+function keepOldNumber(exId){
+  const r=STATE.exProg&&STATE.exProg[exId];
+  if(!r||(r.d!==1&&r.d!==-1))return;
+  const from=r.from;
+  if(!(typeof from==='number'&&isFinite(from)&&from>=EXADAPT_MIN&&from<=EXADAPT_MAX))return;
+  if(!STATE.exAdapt||typeof STATE.exAdapt!=='object')STATE.exAdapt={};
+  STATE.exAdapt[exId]=from;
+  STATE.exProg[exId]={d:0,why:'Kept at your number',at:todayISO(),key:r.key,from:r.to,to:from,
+    hold:isoPlusDays(todayISO(),PROG_HOLD_DAYS),kept:1};
+  save();toast('Kept — '+((EX[exId]||{}).name||'that move')+' stays where it was');
+  try{render();}catch(e){}
+}
+/* The boot repair for STATE.exProg. A record is the athlete's history, so it
+   travels in a backup; anything out of shape is dropped, never guessed at. */
+function repairExProg(map){
+  if(!map||typeof map!=='object'||Array.isArray(map))return {};
+  Object.keys(map).forEach(k=>{
+    const r=map[k];
+    if(!EX[k]||!r||typeof r!=='object'||Array.isArray(r)||!isDateISO(r.at)||![-1,0,1].includes(r.d)){delete map[k];return;}
+    if(typeof r.why!=='string')r.why='';else if(r.why.length>PROG_WHY_MAX)r.why=r.why.slice(0,PROG_WHY_MAX);
+    ['from','to'].forEach(f=>{if(r[f]!==undefined&&!(typeof r[f]==='number'&&isFinite(r[f])&&r[f]>=EXADAPT_MIN&&r[f]<=EXADAPT_MAX))delete r[f];});
+    if(r.key!==undefined&&!(Number.isInteger(r.key)&&r.key>=0))delete r.key;
+    if(r.hold!==undefined&&!isDateISO(r.hold))delete r.hold;
+    if(r.kept!==undefined&&r.kept!==1)delete r.kept;
+    Object.keys(r).forEach(f=>{if(!['d','why','at','key','from','to','hold','kept'].includes(f))delete r[f];});
+  });
+  return map;
+}
+
+/* ===================== THE COACH BETWEEN SETS (v549) =====================
+   One line on the rest screen, picked by rule from the athlete's own record:
+   a set that just came in short, last time's numbers (and whether they faded),
+   then the movement's own form cues and mistakes. Fixed templates in double
+   quotes, so the build's stop-for-pain lint reads every one of them. */
+const REST_CUES={
+  short:"You got {n} of {t}. Same pace next set, and stop a rep short if your form slips.",
+  shortHold:"You held {n} of {t}. Breathe slow, and end the next one the moment your form breaks.",
+  fade:"Last time your sets went {list}. Start this one a touch slower to keep some in reserve.",
+  last:"Last time: {list}. Match it today with clean reps.",
+  lastHold:"Last time you held {list}. Match it today with steady breathing.",
+  form:"Form: {cue}.",
+  mistake:"Watch for: {cue}.",
+  rest:"Breathe. Shake it out."
+};
+function restCueFor(exId,opts){
+  try{
+    const ex=EX[exId];if(!ex)return REST_CUES.rest;
+    opts=opts||{};const nth=(Number.isInteger(opts.nth)&&opts.nth>=0)?opts.nth:0;
+    const fill=(tpl,o)=>tpl.replace(/\{(\w+)\}/g,(_,k)=>o[k]!=null?String(o[k]):'');
+    const fmt=(v,u)=>u==='time'?fmtTime(v):String(v);
+    const j=opts.justDone;
+    if(j&&typeof j.n==='number'&&isFinite(j.n)&&typeof j.t==='number'&&j.t>0&&j.n<j.t)
+      return fill(j.unit==='time'?REST_CUES.shortHold:REST_CUES.short,{n:fmt(j.n,j.unit),t:fmt(j.t,j.unit)});
+    const pool=[...(Array.isArray(ex.cues)?ex.cues:[]).map(c=>fill(REST_CUES.form,{cue:String(c).replace(/\.$/,'')})),
+                ...(Array.isArray(ex.mistakes)?ex.mistakes:[]).map(c=>fill(REST_CUES.mistake,{cue:String(c).replace(/\.$/,'')}))];
+    /* History on even rests, form on odd ones, so neither crowds the other. */
+    if(nth%2===0||!pool.length){
+      const hist=exposuresFor(exId).filter(h=>h.key!==STATE.progressPtr&&h.measured.length);
+      const last=hist[hist.length-1];
+      if(last){
+        const m=last.measured.slice(0,6),list=m.map(v=>fmt(v,last.unit)).join(', ');
+        if(m.length>=2&&m[m.length-1]<m[0]*0.8)return fill(REST_CUES.fade,{list});
+        return fill(last.unit==='time'?REST_CUES.lastHold:REST_CUES.last,{list});
+      }
+    }
+    if(pool.length)return pool[Math.floor(nth/2)%pool.length];
+    return REST_CUES.rest;
+  }catch(e){return REST_CUES.rest;}
+}
+
+/* ===================== THE WEEKLY REVIEW (v549) =====================
+   The recap counted workouts and read the count aloud. The review reads the
+   last seven days against everything before them: what moved up, what is
+   stuck, and ONE focus for the week ahead, picked by rule. It only reports —
+   it never moves a number the progression rule would not. */
+const REVIEW_SEEN_KEY=STORE_KEY+'.reviewSeen';
+const REVIEW_FOCUS={
+  consistency:"Get {planned} sessions in this week. Showing up moves every other number.",
+  stalled:"Own the {name}: steady tempo and full range, and stop a rep short if your form slips.",
+  recovery:"Your check-ins averaged {avg}. Make sleep the priority, and let the app ease the load.",
+  momentum:"Keep it going: match or beat your {name} again.",
+  steady:"Show up for every planned session. The app moves the numbers as you hit them."
+};
+function weekReview(todayIso){
+  const today=isDateISO(todayIso)?todayIso:todayISO();
+  const start=isoPlusDays(today,-6),prevStart=isoPlusDays(today,-13);
+  const inWin=iso=>isDateISO(iso)&&iso>=start&&iso<=today;
+  const L=STATE.logs||{};
+  let sessions=0;const ids={};
+  Object.keys(L).forEach(k=>{const l=L[k];
+    if(!l||l.done!==true||!inWin(l.completedAt))return;sessions++;
+    (Array.isArray(l.items)?l.items:[]).forEach(it=>{if(it&&EX[it.exId])ids[it.exId]=1;});});
+  let planned=0;try{planned=weeklyTarget();}catch(e){planned=0;}
+  const improved=[],stalled=[];
+  Object.keys(ids).sort().forEach(exId=>{
+    const hist=exposuresFor(exId).filter(h=>h.measured.length);
+    const win=hist.filter(h=>inWin(h.date)),prior=hist.filter(h=>isDateISO(h.date)&&h.date<start);
+    const best=list=>list.reduce((a,h)=>Math.max(a,Math.max.apply(null,h.measured)),-1);
+    const r=STATE.exProg&&STATE.exProg[exId];
+    const stepped=(r&&inWin(r.at)&&(r.d===1||r.d===-1))?r.d:0;
+    const short=win.filter(h=>h.measured.reduce((a,b)=>a+b,0)/h.measured.length<h.target*0.95).length;
+    const name=EX[exId].name,unit=EX[exId].unit;
+    if(stepped===-1||short>=2){stalled.push({exId,name,why:stepped===-1?'eased back':(short+' session'+(short===1?'':'s')+' short of the target')});return;}
+    const bw=best(win),bp=best(prior);
+    if(stepped===1||(bp>=0&&bw>bp))improved.push({exId,name,unit,from:bp>=0?bp:null,to:bw>=0?bw:null,stepped:stepped===1});
+  });
+  const avg=(a,b)=>{const R=STATE.readiness||{};let n=0,s=0;
+    Object.keys(R).forEach(k=>{const v=R[k];if(isDateISO(k)&&k>=a&&k<=b&&v&&typeof v.score==='number'&&isFinite(v.score)&&v.score>0){n++;s+=v.score;}});
+    return {avg:n?Math.round(s/n):null,n};};
+  const rNow=avg(start,today),rPrev=avg(prevStart,isoPlusDays(start,-1));
+  const fill=(tpl,o)=>tpl.replace(/\{(\w+)\}/g,(_,k)=>o[k]!=null?String(o[k]):'');
+  let focus,focusKey;
+  if(planned>0&&sessions<planned-1){focusKey='consistency';focus=fill(REVIEW_FOCUS.consistency,{planned});}
+  else if(stalled.length){focusKey='stalled';focus=fill(REVIEW_FOCUS.stalled,{name:stalled[0].name});}
+  else if(rNow.n>=3&&rNow.avg<60){focusKey='recovery';focus=fill(REVIEW_FOCUS.recovery,{avg:rNow.avg});}
+  else if(improved.length){focusKey='momentum';focus=fill(REVIEW_FOCUS.momentum,{name:improved[0].name});}
+  else{focusKey='steady';focus=REVIEW_FOCUS.steady;}
+  return {start,end:today,sessions,planned,improved,stalled,readiness:{avg:rNow.avg,n:rNow.n,prev:rPrev.avg},focus,focusKey};
+}
+function reviewSeenThisWeek(){try{return localStorage.getItem(REVIEW_SEEN_KEY)===weekKey();}catch(e){return false;}}
+function markReviewSeen(){try{localStorage.setItem(REVIEW_SEEN_KEY,weekKey());}catch(e){}}
+/* Monday only, until it has been opened that week. */
+function reviewBannerHTML(){
+  try{
+    if(new Date().getDay()!==1||!STATE.onboarded||reviewSeenThisWeek())return '';
+    if(!Object.values(STATE.logs||{}).some(l=>l&&l.done===true))return '';
+    return `<div class="note info"><b>📋 Your weekly review is ready.</b> What improved, what stalled, and one focus for the week ahead.
+      <button class="btn sm ghost" style="width:100%;margin-top:8px" onclick="weeklyRecap()">Open my weekly review</button></div>`;
+  }catch(e){return '';}
 }
 function achievementsHTML(){
   const got=STATE.achievements||{};   // read-only: an HTML builder must not mutate STATE
@@ -21806,6 +22170,15 @@ function scrubLogRows(map){
          walk-inside-a-walk, so it uses the widest ceiling the engine can ever
          produce rather than this movement's own. */
       if(st.actual!=null&&!(typeof st.actual==='number'&&isFinite(st.actual)&&st.actual>=0&&st.actual<=actualCeiling(0)))delete st.actual;
+      /* v549: the per-set counts progression reads. A slot is a measured number
+         in the writer's band or empty (null); anything else is not a
+         measurement and must not be read as one. */
+      if(st.counts!==undefined){
+        if(!Array.isArray(st.counts))delete st.counts;
+        else{st.counts=st.counts.slice(0,ITEM_SETS_MAX).map(v=>(typeof v==='number'&&isFinite(v)&&v>=0&&v<=actualCeiling(0))?v:null);
+          if(!st.counts.some(v=>v!==null))delete st.counts;}
+      }
+      if(st.typed!==undefined&&st.typed!==1)delete st.typed;
     });
     if(map[k].done!==undefined&&typeof map[k].done!=='boolean')delete map[k].done;
     /* The four clock figures. They reach the glass now, so they need the band
@@ -27626,6 +27999,8 @@ function importData(e){
     save();
     if(ph){
       const ids=Object.keys(ph);
+      /* A restored picture must not show an old thumbnail made from another. */
+      ids.forEach(id=>{try{idbDel('pht_'+id);}catch(e){}});
       Promise.all(ids.map(id=>idbPut('ph_'+id,ph[id]))).then(res=>{
         const put=res.filter(Boolean).length;
         if(put===ids.length){toast('Backup restored · '+put+' photo'+(put===1?'':'s'));}
@@ -28810,6 +29185,7 @@ function normalizeState(){
    else Object.keys(STATE.exAdapt).forEach(k=>{const v=STATE.exAdapt[k];
      /* The band, not merely the type — see EXADAPT_MIN. */
      if(!(typeof v==='number'&&isFinite(v)&&v>=EXADAPT_MIN&&v<=EXADAPT_MAX))delete STATE.exAdapt[k];});
+   STATE.exProg=repairExProg(STATE.exProg);   // v549: the record of each automatic step
    if(!STATE.readiness||typeof STATE.readiness!=='object'||Array.isArray(STATE.readiness))STATE.readiness={};
    else Object.keys(STATE.readiness).forEach(k=>{const r=STATE.readiness[k];
      /* A readiness score is a PERCENTAGE — saveReadiness() averages three
