@@ -14408,7 +14408,7 @@ function setTextScale(v){
   save();applyTextScale();haptic(8);if(TAB==='guide')renderGuide();
   /* v548: zoom grows everything above the control, so the row just tapped
      slid off the screen. Bring it back to where the finger is. */
-  setTimeout(()=>{try{const el=document.querySelector('#v-settings [data-textscale]');if(el)el.scrollIntoView({block:'center',behavior:'auto'});}catch(e){}},30);
+  setTimeout(()=>{try{const el=document.querySelector('#v-guide [data-textscale]');if(el)el.scrollIntoView({block:'center',behavior:'auto'});}catch(e){}},30);
 }
 function textScaleHTML(){
   const cur=textScale();

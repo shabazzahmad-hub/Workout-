@@ -111,7 +111,7 @@ export default async function run() {
   /* ---- 3. closing a sheet and changing view lands at the top ---- */
   const sc = await page.evaluate(async () => {
     const o = { mode: history.scrollRestoration };
-    go('settings');
+    go('guide');
     await new Promise(r => setTimeout(r, 60));
     o.tall = document.documentElement.scrollHeight;
     window.scrollTo(0, 1500);
@@ -265,7 +265,7 @@ export default async function run() {
   /* ---- 11. the ring and the sliders, read aloud ---- */
   const a11 = await page.evaluate(async () => {
     const ring = ringHTML(57, 'Core Score');
-    go('settings'); await new Promise(r => setTimeout(r, 60));
+    go('guide'); await new Promise(r => setTimeout(r, 60));
     const cue = document.querySelector('input[aria-label="Beep and countdown volume"]');
     const beat = document.querySelector('input[aria-label="Beat volume"]');
     const o = { ringHidden: /<svg[^>]*aria-hidden="true"/.test(ring), cue: cue && cue.getAttribute('aria-valuetext'),
@@ -281,11 +281,11 @@ export default async function run() {
 
   /* ---- 12. the text-size row stays in view ---- */
   const ts = await page.evaluate(async () => {
-    go('settings'); await new Promise(r => setTimeout(r, 60));
-    const row = document.querySelector('#v-settings [data-textscale]');
+    go('guide'); await new Promise(r => setTimeout(r, 60));
+    const row = document.querySelector('#v-guide [data-textscale]');
     row.scrollIntoView({ block: 'end' }); await new Promise(r => setTimeout(r, 60));
     setTextScale(1.3); await new Promise(r => setTimeout(r, 300));
-    const r2 = document.querySelector('#v-settings [data-textscale]').getBoundingClientRect();
+    const r2 = document.querySelector('#v-guide [data-textscale]').getBoundingClientRect();
     const o = { top: r2.top, bottom: r2.bottom, vh: innerHeight };
     setTextScale(1); await new Promise(r => setTimeout(r, 100));
     go('today');
