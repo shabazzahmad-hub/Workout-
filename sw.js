@@ -690,7 +690,7 @@ self.addEventListener('activate', e => {
        and hashing the bytes is not, and activation must stay prompt. */
     await Promise.all(keys.filter(k => MINE.test(k) && k !== CACHE).map(async k => {
       const reqs = await (await caches.open(k)).keys();
-      if (!reqs.some(r => isMediaName(new URL(r.url).pathname.split('/').pop()))) await caches.delete(k);
+      await caches.delete(k);
     }));
     await self.clients.claim();
     /* NOT started here. Activation must finish promptly — the page waits on it
