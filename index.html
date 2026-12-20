@@ -421,7 +421,7 @@
      Shrinking the photo alone got 375x667 from 91px hidden to 61 — better, and
      still not "the button is on screen", which is the actual requirement. */
   .assess-nav{position:sticky;bottom:0;background:var(--card);padding:8px 0 2px;margin-top:2px}
-  .exphoto{width:100%;height:min(190px,24vh);object-fit:cover;border-radius:14px;background:var(--card2);display:block;margin-bottom:14px}
+  .exphoto{width:100%;height:min(210px,26vh);object-fit:contain;border-radius:14px;background:#7d7b7c;display:block;margin-bottom:14px}
   .emblem{width:100%;height:150px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;position:relative;overflow:hidden}
   .steplist{counter-reset:s;margin:0;padding:0;list-style:none}
   .steplist li{position:relative;padding:9px 0 9px 40px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5}
@@ -475,6 +475,7 @@
   .calday .wd{font-size:9.5px;color:var(--muted);font-weight:800;letter-spacing:.5px}
   .calday .ico{font-size:19px;margin:5px 0 3px}
   .calday .nm{font-size:10px;font-weight:800;line-height:1.15}
+  .calday .calfx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;max-width:100%}
   .calday.done{border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.07)}
   .calday.cur{border-color:var(--fire);box-shadow:0 0 0 2px color-mix(in srgb,var(--fire) 25%,transparent)}
   .calday.rest{opacity:.55}
@@ -610,7 +611,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='547';
+const APP_VERSION='548';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -4747,6 +4748,12 @@ function pushOverlayState(st,alive,mark,tries){
   try{if(alive&&!alive())return;history.pushState(st,'');if(mark)mark();}catch(e){}
 }
 function initBackButton(){
+  /* v548: THE APP OWNS SCROLL POSITION. closeSheet() retires its history
+     entry with history.back(), and the browser then restored the scroll the
+     PREVIOUS entry was saved with — after go() had already scrolled to the
+     top. Finishing the baseline landed halfway down Today, and rating a
+     session left the athlete looking at the bottom of the page. */
+  try{if('scrollRestoration' in history)history.scrollRestoration='manual';}catch(e){}
   try{history.replaceState({cf:'root'},'');history.pushState({cf:'home',tab:'today'},'');}catch(e){}
   window.addEventListener('popstate',onPop);
 }
@@ -5084,6 +5091,8 @@ function onboardHTML(){
   </div>
   ${privacyNoteHTML()}`;
 }
+const OB_PICK_SEL=['#ob-days','#ob-sex','#ob-goal','#ob-exp','#ob-act','#ob-unit','#ob-diet','#ob-meals','#ob-focus','#ob-cond','#ob-mob','#ob-timeline',
+  '#ob-targets','#ob-gear','#ob-trouble','#ob-inj','#ob-parq','#ob-alg','#ob-space'].map(s=>s+' button').join(',');
 function wireOnboard(){
   const days=new Set(STATE.profile.days);
   $$('#ob-days button').forEach(b=>{if(days.has(+b.dataset.d))b.classList.add('on');b.onclick=()=>{b.classList.toggle('on');haptic(8);const p=$('#ob-days');if(p&&$$('#ob-days button.on').length>=MIN_TRAINING_DAYS)p.classList.remove('bad');};});
@@ -5093,6 +5102,13 @@ function wireOnboard(){
   single('#ob-focus');single('#ob-cond');single('#ob-mob');single('#ob-timeline');
   multi('#ob-targets');multi('#ob-gear');multi('#ob-trouble');multi('#ob-inj');multi('#ob-parq');multi('#ob-alg');
   single('#ob-space');
+  /* v548: EVERY WIZARD PICKER SAYS WHAT IS CHOSEN. Settings marks its chips
+     with aria-pressed; the wizard showed the choice by colour alone, so a
+     screen reader could not tell which goal, allergy, injury or health
+     answer was on. Synced after every tap (listeners run after onclick). */
+  const obPressed=()=>$$(OB_PICK_SEL).forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')?'true':'false'));
+  $$(OB_PICK_SEL).forEach(b=>b.addEventListener('click',obPressed));
+  obPressed();
   // keep the goal blurb AND the timeframe label in sync with the chip just picked
   $$('#ob-goal button').forEach(b=>b.addEventListener('click',()=>{
     const n=$('#ob-goalnote');if(n)n.textContent=GOAL_NOTE[b.dataset.g]||'';
@@ -5467,7 +5483,7 @@ function obFinishNav(){
   /* The toast is for a save with nothing to report. When the report opens it
      IS the confirmation, and a toast over its first rows only hides them. */
   if(OB_EDIT){obEndEdit();save();if(!(_obReport&&_obReport.answers&&_obReport.answers.length))toast('Profile saved ✓');navTo('today');obFlushReport();}
-  else{STATE.onboarded=true;obClear();save();render();}
+  else{STATE.onboarded=true;obClear();save();render();window.scrollTo(0,0);}   // v548: the baseline opens at its heading
 }
 function obReadForm(){
   if(!$('#ob-name'))return;   // wizard not mounted — nothing to read
@@ -5574,7 +5590,9 @@ function openHealthCheck(){
     <p class="muted sm" style="margin:2px 0 12px">Before a maximal-effort test, tap anything that applies to you. If none do, just confirm — it takes a second and it stays on your phone.</p>
     <div class="daypick" id="hc-parq" style="flex-wrap:wrap">${PARQ.map(([k,l])=>`<button data-q="${k}"${parqFlags().includes(k)?' class="on"':''}>${_ve(l)}</button>`).join('')}</div>
     <button class="btn primary" style="margin-top:14px" onclick="saveHealthCheck()">Save my answers</button>`);
-  $$('#hc-parq button').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  /* v548: each answer says whether it is on, as the wizard's do. */
+  $$('#hc-parq button').forEach(b=>{b.setAttribute('aria-pressed',b.classList.contains('on')?'true':'false');
+    b.onclick=()=>{b.classList.toggle('on');b.setAttribute('aria-pressed',b.classList.contains('on')?'true':'false');};});
 }
 function saveHealthCheck(){
   const picked=$$('#hc-parq button.on').map(b=>b.dataset.q);
@@ -5944,7 +5962,6 @@ function todayWorkoutHTML(){
   const wkNum=(sess.cycle*WEEKS_PER_CYCLE)+sess.week;
   const doneCount=sess.main.concat(sess.finisher).filter(m=>log.ex[m.exId]&&log.ex[m.exId].done===true).length;
   const totalCount=sess.main.length+1;
-  const pct=Math.round(doneCount/totalCount*100);
   // day's-workout progress, by sets (smooth) — the bar updates live as sets are ticked
   const _items=[...sess.main,sess.finisher];
   const totalSets=_items.reduce((a,m)=>a+(m.sets||0),0);
@@ -5966,7 +5983,7 @@ function todayWorkoutHTML(){
     <div class="hp-body">
       <div class="hp-focus">Week ${wkNum} · ${sess.session.focus}</div>
       <h1>${sess.session.name}</h1>
-      <div class="hp-stats"><div class="hp-stat"><b>${totalCount}</b>exercises</div><div class="hp-stat"><b>~${vol.minutes}</b>minutes</div><div class="hp-stat"><b>${pct}%</b>done</div></div>
+      <div class="hp-stats"><div class="hp-stat"><b>${totalCount}</b>exercises</div><div class="hp-stat"><b>~${vol.minutes}</b>minutes</div><div class="hp-stat"><b>${setsPct}%</b>done</div></div>
     </div>
   </div>
   <div class="card pad" style="padding:13px 15px;margin:0 0 12px">
@@ -12374,7 +12391,7 @@ function renderAssessStep(){
     <div class="field"><label>${t.unit==='time'?'Your hold (seconds) — the timer fills this in':(t.dur?`Good reps in the ${t.dur} seconds`:'Good reps completed')}</label>
       <div class="numrow">
         <button aria-label="Lower the result" onclick="assessBump(-${t.unit==='time'?5:1})">–</button>
-        <input id="assess-val" type="number" inputmode="numeric" value="${assessState.results[t.id]||''}" placeholder="0">
+        <input id="assess-val" type="number" inputmode="numeric" enterkeyhint="${i===total-1?'done':'next'}" onkeydown="if(event.key==='Enter'){event.preventDefault();assessNav(1);}" value="${assessState.results[t.id]||''}" placeholder="0">
         <button aria-label="Raise the result" onclick="assessBump(${t.unit==='time'?5:1})">+</button>
       </div>
     </div>
@@ -12565,7 +12582,7 @@ function assessRestHTML(t,ex){
         <div class="tnum rest" id="arNum">2:00</div>
       </div>
     </div>
-    <div class="tt" style="margin-top:10px">Up next · ${_ve(t.name)}</div>
+    <div class="tt" style="margin-top:10px">Up next · ${_ve(ex&&EX[t.ex]!==ex?ex.name+' (in place of '+t.name+')':t.name)}</div>
     <div class="tiny muted" style="margin-top:4px">These are maximal efforts. A short rest measures your recovery, not your strength.</div>
   </div>
   <button class="btn ghost" style="margin-top:12px" onclick="skipAssessRest()">Skip — I am ready now</button>`;
@@ -12765,7 +12782,12 @@ function commitAssessment(a,rec){
     const _subs=(rec&&rec.subs&&typeof rec.subs==='object')?rec.subs:{};
     TESTS.forEach(t=>{const v=+assessState.results[t.id];
       const exId=_subs[t.id]||t.ex;
-      if(v>0&&EX[exId]&&v>(STATE.prs[exId]||0))STATE.prs[exId]=v;});
+      /* v548: A RECORD KEEPS ITS UNIT. The burpee test counts reps in 60 s
+         but the Burpee movement is prescribed in seconds, so 15 reps became a
+         "15s" best; and a lower-back swap sends two tests (reps and a timed
+         hold) to the same Dead Bug, so a 45 s hold became "45 reps". A test
+         whose unit is not the movement's unit records nothing here. */
+      if(v>0&&EX[exId]&&((t.unit==='time')===(EX[exId].unit==='time'))&&v>(STATE.prs[exId]||0))STATE.prs[exId]=v;});
   }catch(e){console.error('[assessment PRs]',e);}
   setTimeout(checkAchievements,300);
   save();
@@ -14384,6 +14406,9 @@ function setTextScale(v){
   if(!TEXT_SCALES.some(s=>s.v===v))return;
   if(v===1)delete STATE.settings.textScale;else STATE.settings.textScale=v;
   save();applyTextScale();haptic(8);if(TAB==='guide')renderGuide();
+  /* v548: zoom grows everything above the control, so the row just tapped
+     slid off the screen. Bring it back to where the finger is. */
+  setTimeout(()=>{try{const el=document.querySelector('#v-settings [data-textscale]');if(el)el.scrollIntoView({block:'center',behavior:'auto'});}catch(e){}},30);
 }
 function textScaleHTML(){
   const cur=textScale();
@@ -16892,7 +16917,9 @@ function renderProgram(){
       try{const bs=buildSession(ptr);
         const n=(bs.main?bs.main.length:0)+(bs.finisher?1:0);
         const fx=bs.main&&bs.main.find(m=>m.focus);
-        tag=`<div class="tiny muted" style="margin-top:2px">${n} moves${fx&&EX[fx.exId]?' · '+EX[fx.exId].name.split(' ')[0]:''}</div>`;
+        /* v548: the focus move's WHOLE name, cut by CSS. Its first word read
+           as "Dead", "Knee" or "Quick". */
+        tag=`<div class="tiny muted" style="margin-top:2px">${plural(n,'move')}</div>${fx&&EX[fx.exId]?`<div class="tiny muted calfx" title="${_ve(EX[fx.exId].name)}">🎯 ${_ve(EX[fx.exId].name)}</div>`:''}`;
       }catch(e){}
       /* THE CELL IS A PLAN SLOT, NOT A CALENDAR DAY. v469 fixed the spoken
          greeting and claimed the class had one athlete-facing member; it had
@@ -16914,7 +16941,7 @@ function renderProgram(){
          ▶ marks it on the glass and aria-current says it to a screen reader —
          the same helper the bottom nav and every picker already use. */
       h+=`<button class="calday ${isDone?'done':''} ${isCur?'cur':''}"${currentTab(isCur)} onclick="previewSession(${ptr})">
-        <div class="wd">${isCur?'▶ ':''}${d+1} OF ${SESSIONS_PER_WEEK}</div><div class="ico">${isDone?'✓':s.icon}</div><div class="nm">${s.name.split(' ')[0]}</div>${tag}
+        <div class="wd">${isCur?'▶ ':''}${d+1} OF ${SESSIONS_PER_WEEK}</div><div class="ico">${isDone?'✓':s.icon}</div><div class="nm">${s.name.split(' ')[0].replace(/[:,]+$/,'')}</div>${tag}
       </button>`;
     }
     h+=`</div>`;
@@ -17128,7 +17155,7 @@ function ringHTML(score,label){
   const has=(score!=null&&isFinite(score));
   const C=2*Math.PI*44;const off=C*(1-clamp(has?score:0,0,100)/100);
   const col=!has?'var(--line)':score<38?'var(--pink)':score<68?'var(--gold)':'var(--green)';   // was old-ember orange for every day-one score
-  return `<div class="ring"><svg width="104" height="104" viewBox="0 0 104 104">
+  return `<div class="ring"><svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" focusable="false">
     <circle cx="52" cy="52" r="44" fill="none" stroke="var(--line)" stroke-width="9"/>
     <circle cx="52" cy="52" r="44" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/>
   </svg><div class="rc"><b>${has?score:'—'}</b><span>${has?label:'Not tested'}</span></div></div>`;
@@ -19006,7 +19033,11 @@ const QUICK_PICK_TAG={'Chicken breast, cooked':'Chicken breast','Egg, large':'Eg
   'Apple':'Apple','Berries, mixed':'Blueberries','Avocado':'Avocado','Broccoli, cooked':'Broccoli','Sweet potato, baked':'Sweet potato',
   'Spinach, raw':'Spinach, cooked','Almonds':'Almonds','Peanut butter':'Peanut butter'};
 function quickPickOk(i){try{const n=QUICK_PICKS[i],t=Object.prototype.hasOwnProperty.call(QUICK_PICK_TAG,n)?QUICK_PICK_TAG[n]:null;
-  const j=t==null?undefined:FOOD_BY_NAME[t];return j!==undefined&&foodOk(FOODS[j]);}catch(e){return false;}}
+  const j=t==null?undefined:FOOD_BY_NAME[t];
+  /* v548: the strip is headed "whole foods", and with Whole foods only on it
+     still offered whey powder. A supplement is searchable, not a quick pick. */
+  if(wholeOnly()&&!isWholeFood({name:n}))return false;
+  return j!==undefined&&foodOk(FOODS[j]);}catch(e){return false;}}
 const COMMON_FOODS=QUICK_PICKS.map(n=>{const f=FOOD_DB.find(x=>x.n===n)||{n:n,k:0,p:0,c:0,f:0,s:''};
   return {name:f.n+(f.s?' ('+f.s+')':''),kcal:f.k,p:f.p,c:f.c,f:f.f};});
 /* Meal slots — logging is grouped like a food diary. Defaults to the slot that
@@ -23666,11 +23697,13 @@ function movementHTML(){
    if(adj>0)h+=`<div class="note ok" style="margin:0 0 10px">🔥 <b>+${adj} kcal earned today</b> — ${(eq-tgt).toLocaleString()} steps past target. That room is already on your live total over on <b>Fuel</b>.</div>`;}
   /* Jacks lead because they are the ones that travel. The bike is right here
      next to them for the days he is at home and would rather ride. */
+  /* Both the buttons and the one-line pitch are rendered from CARDIO_MODES.
+     They were two hand-written lists — a picker of four and a four-branch
+     ternary — and a fifth mode is precisely when that drifts: the buttons
+     would have gained skipping while the note silently described running.
+     v548: this comment used to sit INSIDE the template below, so every
+     athlete saw it printed on Today ▸ Movement as page text. */
   h+=`<div class="tiny muted" style="margin-bottom:6px;letter-spacing:.06em;text-transform:uppercase;font-weight:800">Make it up with</div>
-    /* Both the buttons and the one-line pitch are rendered from CARDIO_MODES.
-       They were two hand-written lists — a picker of four and a four-branch
-       ternary — and a fifth mode is precisely when that drifts: the buttons
-       would have gained skipping while the note silently described running. */
     <div class="daypick" style="flex-wrap:wrap;margin:0 0 4px">${CARDIO_MODES.map(k=>
       `<button class="${mode===k?'on':''}"${pressed(mode===k)} onclick="setCardioMode('${k}')">${CARDIO_INFO[k].label}</button>`).join('')}</div>
     <div class="tiny muted" style="margin-bottom:12px">${cardioInfo(mode).note||''}</div>`;
@@ -25466,7 +25499,12 @@ function renderRef(){
   const _diet=(STATE.nutrition&&STATE.nutrition.diet)||'omnivore';
   const _hidden=FOODS.filter(f=>!foodOk(f)).length;
   if(_alg.length||_diet!=='omnivore'){
-    h+=`<div class="note info"><b>Filtered for you.</b> ${_hidden} food${_hidden===1?'':'s'} hidden — your ${_alg.length?_alg.map(a=>_ve(a)).join(', ')+(_diet!=='omnivore'?' and '+_ve(_diet):''):_ve(_diet)} ${_alg.length?'':'diet'}. Change it in <b>Fuel</b>.</div>`;
+    /* v548: read the allergen LABELS, not the stored keys ("treenut"), and
+       say what they are — it printed "your peanut ." */
+    const _algNames=_alg.map(k=>{const a=ALLERGENS.find(x=>x[0]===k);return (a?a[1]:String(k)).toLowerCase();});
+    const _why=[_algNames.length?`your ${_algNames.length===1?'allergy':'allergies'} (${_ve(_algNames.join(', '))})`:'',
+      _diet!=='omnivore'?`your ${_ve(_diet)} diet`:''].filter(Boolean).join(' and ');
+    h+=`<div class="note info"><b>Filtered for you.</b> ${plural(_hidden,'food')} hidden for ${_why}. Change it in <b>Fuel</b>.</div>`;
   }
   h+=`<div class="section-label">Food list · <span class="tiny muted">tap a food to pick an amount</span></div>`;
   h+=`<div class="daypick" id="ref-cats" style="flex-wrap:wrap;margin:0 2px 10px">${FOOD_CATS.map(([k,l])=>
@@ -26995,13 +27033,13 @@ h+=`<div class="section-label">What changes, and when</div>
     <div class="tiny muted" style="padding:2px 0 6px">${_ve(voiceCmdNote()||'The microphone opens during rest — and while a timer is stuck — never during a set, and it only ever acts on that one word. The recognition runs on Google’s servers, so it needs a connection. It never stops, pauses or ends a session — that stays a deliberate tap.')}</div>
     <div style="padding:4px 0 2px">
       <div class="row" style="justify-content:space-between"><span class="tiny muted">Beep &amp; countdown volume</span><span class="tiny muted" id="cvLbl">${Math.round(cueVolPref()*100/CUE_VOL_DEFAULT)}%</span></div>
-      <input type="range" aria-label="Beep and countdown volume" min="${CUE_VOL_MIN}" max="${CUE_VOL_MAX}" step="0.05" value="${cueVolPref()}" oninput="$('#cvLbl').textContent=Math.round(this.value*100/CUE_VOL_DEFAULT)+'%'" onchange="setCueVol(this.value);beep(920,.17,0.92)" style="width:100%">
+      <input type="range" aria-label="Beep and countdown volume" min="${CUE_VOL_MIN}" max="${CUE_VOL_MAX}" step="0.05" value="${cueVolPref()}" aria-valuetext="${Math.round(cueVolPref()*100/CUE_VOL_DEFAULT)}%" oninput="$('#cvLbl').textContent=Math.round(this.value*100/CUE_VOL_DEFAULT)+'%';this.setAttribute('aria-valuetext',$('#cvLbl').textContent)" onchange="setCueVol(this.value);beep(920,.17,0.92)" style="width:100%">
       <div class="tiny muted" style="margin-bottom:4px">Plays a sample as you let go. The beat ducks under the cues that matter, so these stay audible over the music.</div>
     </div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Workout beat <span class="tiny muted">· hip-hop, auto-ducks for the coach</span></span><button class="chip ${STATE.settings.beat!==false?'on':''}"${pressed(STATE.settings.beat!==false)} onclick="toggleSetting('beat')">${STATE.settings.beat!==false?'On':'Off'}</button></div>
     ${STATE.settings.beat!==false?`<div style="padding:4px 0 2px">
       <div class="row" style="justify-content:space-between"><span class="tiny muted">Beat volume</span><span class="tiny muted" id="bvLbl">${Math.round(beatVolPref()*100)}%</span></div>
-      <input type="range" aria-label="Beat volume" min="${BEAT_VOL_MIN}" max="${BEAT_VOL_MAX}" step="0.05" value="${beatVolPref()}" oninput="$('#bvLbl').textContent=Math.round(this.value*100)+'%'" onchange="setBeatVol(this.value)" style="width:100%">
+      <input type="range" aria-label="Beat volume" min="${BEAT_VOL_MIN}" max="${BEAT_VOL_MAX}" step="0.05" value="${beatVolPref()}" aria-valuetext="${Math.round(beatVolPref()*100)}%" oninput="$('#bvLbl').textContent=Math.round(this.value*100)+'%';this.setAttribute('aria-valuetext',$('#bvLbl').textContent)" onchange="setBeatVol(this.value)" style="width:100%">
       <div class="row" style="justify-content:space-between;margin-top:8px"><span class="tiny muted">Beat tempo</span><span class="tiny muted" id="beatTempoLbl">${beatTempoPref()} BPM</span></div>
       <input type="range" aria-label="Beat tempo in beats per minute" min="60" max="110" step="2" value="${beatTempoPref()}" oninput="$('#beatTempoLbl').textContent=this.value+' BPM'" onchange="setBeatTempo(this.value)" style="width:100%">
       <div class="btnrow" style="gap:6px;margin-top:6px">${[[70,'😌 Chill 70'],[78,'🎧 Classic 78'],[92,'🔥 Hype 92']].map(([bpm,label])=>
