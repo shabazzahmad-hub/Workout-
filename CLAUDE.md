@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 27 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 28 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23582,7 +23582,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 27 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 28 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24515,3 +24515,33 @@ that survives a version change (each release re-downloads ~18 MB of artwork
 because the cache name moves), video Range requests, photo thumbnails and a
 landscape player were found and deliberately left for a round that can
 measure them on a device.
+
+## A full walk-through of the live app found fourteen things (v548)
+
+v548 came from walking every tab and setup of live v547 in a fresh browser,
+phone width and desktop: the 7-step wizard, the baseline with a lower-back
+flag, a logged session, food, every tab, text size and a reload. Data carried
+between tabs. What did not work, and where it is pinned, is suite 28.
+
+- **A comment inside a template literal is page text.** One sat in the
+  Movement card's markup and printed on Today for every athlete. Suite 28
+  parses the inline script with acorn and fails on any `/* */` or `// `
+  inside a template literal's text; a grep cannot tell where those are.
+- **A baseline record keeps its unit.** A test whose unit is not the
+  movement's unit records nothing: the burpee test counts reps but the
+  Burpee movement is timed, and a lower-back swap sends a reps test and a
+  timed hold to the same Dead Bug.
+- **`history.scrollRestoration` is `manual`.** `closeSheet()` retires its
+  history entry with `history.back()`, and the browser restored an old scroll
+  after `go()` had scrolled to the top.
+- The wizard's pickers and the stand-alone health check carry `aria-pressed`
+  (`OB_PICK_SEL`), the baseline rest names a swapped move, demo photos are
+  fitted rather than cropped, Today shows one "done" percentage, the
+  Reference filter note names allergies in words, whole-food quick picks drop
+  whey, Program tiles show the whole focus move, the score ring and volume
+  sliders read properly, the text-size row stays in view, and Enter moves the
+  baseline on.
+
+Left for a real phone: offline after the service worker installs, import from
+a file picker, and console errors on a device. The cloud browser used for the
+walk-through could not run those.

@@ -677,7 +677,7 @@ export default async function run() {
   /* ---- the round's housekeeping ---- */
   {
     const ver = (/const APP_VERSION='(\d+)'/.exec(SRC) || [])[1];
-    t.eq('the round ships as v547', ver, '547');
+    t.ok('the round shipped as v547, and later rounds only move it forward', +ver >= 547, ver);
     t.ok('the manifest is still valid JSON', (() => { try { JSON.parse(MAN); return true; } catch (e) { return false; } })());
   }
 
