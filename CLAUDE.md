@@ -24613,3 +24613,9 @@ their photo.
 a landscape player, and automatic load decreases. This sandbox had no browser,
 so the browser blocks of suite 29 ran in CI; the progression truth table and
 the Range parser and the media-map gate were mutation-tested locally (21 mutants, all caught).
+
+**v550: the focus line names next week.** The weekly review's consistency focus
+read "Get N sessions in this week" under the heading "Next week's focus". It now
+reads "Aim for N sessions next week", and suite 29 checks that no focus line
+says "this week". No other change; the media cache (coreforge-media-1) is not
+renamed, so this update is the first live test that the pack is kept.

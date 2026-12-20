@@ -97,6 +97,11 @@ export default async function run() {
     const unscanned = lines.filter(l => !JS.includes(JSON.stringify(l)));
     t.eq('every cue and focus line is a double-quoted string the lint scans', unscanned, []);
     t.eq('no cue or focus line mentions pain', lines.filter(l => /pain|hurt/i.test(l)), []);
+    /* v550: the focus sits under the heading "Next week's focus", so no line
+       may point at the week that has just been reviewed. */
+    const focus = Object.values(vm.runInContext('REVIEW_FOCUS', ctx));
+    t.eq('no focus line says "this week" under the next-week heading', focus.filter(l => /\bthis week\b/i.test(l)), []);
+    t.ok('the consistency focus names next week', /\bnext week\b/i.test(vm.runInContext('REVIEW_FOCUS.consistency', ctx)), vm.runInContext('REVIEW_FOCUS.consistency', ctx));
   }
 
   /* The round's housekeeping. */
@@ -348,7 +353,7 @@ export default async function run() {
   t.ok('D the review sheet shows all three parts', /Improved/i.test(rev.sheet) && /Stalled/i.test(rev.sheet) && /Next week/i.test(rev.sheet), rev.sheet.slice(0, 400));
   t.eq('D opening it marks this week as seen', rev.seen, true);
   const rev2 = await page.evaluate(() => { STATE.profile.days = [1, 2, 4, 5, 6]; const R = weekReview(todayISO()); return { k: R.focusKey, f: R.focus }; });
-  t.ok('D too few sessions makes consistency the focus, ahead of everything else', rev2.k === 'consistency' && /5 sessions/.test(rev2.f), rev2);
+  t.ok('D too few sessions makes consistency the focus, ahead of everything else', rev2.k === 'consistency' && /5 sessions next week/.test(rev2.f), rev2);
 
   /* E: no step up off a stale lift. */
   const lift = await page.evaluate(() => {
