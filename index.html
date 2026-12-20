@@ -8706,7 +8706,7 @@ function _commitSession(feel){
   try{
     let _rlow=true;try{_rlow=!(readinessMult()>=1);}catch(e){_rlow=true;}
     let _safe=true;try{_safe=!!safeMode();}catch(e){_safe=true;}
-    applyProgression(p,{today:log.completedAt,safe:_safe,easing:_easing||!!_short||!!log.partial,readinessLow:_rlow});
+    applyProgression(p,{today:log.completedAt,safe:_safe,easing:_easing||!!_short||!!log.partial,readinessLow:false});
   }catch(e){console.error('[progression]',e);}
   _sessDay=null;   // measured; what follows is today's screen
   STATE.progressPtr=p+1;
