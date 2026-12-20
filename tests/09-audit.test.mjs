@@ -3725,7 +3725,12 @@ export default async function run() {
       if (o.absent) return o;
       STATE.profile.gear = ['ruck', 'sandbag', 'bike'];
       STATE.nutrition.weightKg = 86;
-      STATE.prep = { date: '2026-12-01' };
+      /* A TEST DATE TWELVE WEEKS OUT, from today. This was the literal
+         '2026-12-01', so on December 2, 2026 the plan correctly answered "your
+         test date has passed" and every check below read an empty week — red on
+         main as much as on any branch, with no app change at all (v547). A
+         fixed date in a check is a check that expires. */
+      STATE.prep = { date: (() => { const d = new Date(); d.setDate(d.getDate() + 84); return localISO(d); })() };
       save();
       const txt = h => { const d = document.createElement('div'); d.innerHTML = h;
         return (d.innerText || d.textContent || '').replace(/\s+/g, ' '); };

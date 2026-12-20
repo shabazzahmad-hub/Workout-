@@ -101,6 +101,7 @@
   .gearbtn:active{transform:scale(.94)}
   .pill small{display:block;font-size:9px;color:var(--muted);font-weight:700;letter-spacing:.4px}
   main{padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
+  main,#sheet{zoom:var(--cf-ts,1)}   /* v547: Settings → Text size */
   .view{display:none;animation:fade .25s ease}.view.active{display:block}
   @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   h2.vtitle{font-size:22px;margin:2px 2px 4px;font-weight:900;letter-spacing:.2px}
@@ -391,6 +392,15 @@
   :focus-visible{outline:3px solid var(--fire);outline-offset:3px;border-radius:6px}
   .skip-link{position:fixed;left:12px;top:-80px;z-index:999;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-weight:800;text-decoration:none}
   .skip-link:focus{top:12px}
+  /* v547: visually hidden, still read aloud — the player's phase announcer. */
+  #printWeek{display:none}
+  @media print{
+    body{background:#fff!important;color:#000!important}
+    body>*:not(#printWeek){display:none!important}
+    #printWeek{display:block!important;color:#000;font:12pt/1.35 system-ui,sans-serif;padding:8mm}
+  }
+  .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .pl:focus{outline:none}
   /* Respect a system request to cut motion — the app animates a lot. */
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
@@ -545,9 +555,12 @@
     <section id="v-quick" class="view"></section>
     <!-- ===================== GUIDE ===================== -->
     <section id="v-guide" class="view"></section>
+    <!-- v547: REFERENCE LIVES INSIDE <main> like every other tab. It sat after
+         </main>, so it had none of main's padding (content ran to the screen
+         edges), its last ~96px were under the fixed bottom nav, and the skip
+         link landed in an empty main on this tab. -->
+    <section class="view" id="v-ref"></section>
   </main>
-
-  <section class="view" id="v-ref"></section>
   <nav class="nav" aria-label="Primary">
     <button data-tab="today" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v3M18 3v3M6 12l4 4 8-8"/><rect x="3" y="5" width="18" height="16" rx="3"/></svg>Today</button>
     <button data-tab="program"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Program</button>
@@ -561,8 +574,10 @@
 <!-- Sheet / modal -->
 <div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" tabindex="-1"></div></div>
 <!-- Full-screen guided workout player -->
-<div class="pl" id="player"></div>
-<div class="pl" id="hiit"></div>
+<!-- v547: dialogs, but NOT aria-modal — that would hide #toast, which the
+     player speaks through mid-session. The app behind is made inert instead. -->
+<div class="pl" id="player" role="dialog" aria-label="Workout player" tabindex="-1"></div>
+<div class="pl" id="hiit" role="dialog" aria-label="Interval timer" tabindex="-1"></div>
 <!-- THE ONE CHANNEL THE APP REPORTS THROUGH, AND IT WAS SILENT.
      Every confirmation, every refusal and every validation hint in this
      app is a toast: "Saved", "Deleted", "Nothing to save", "Height looks
@@ -595,7 +610,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='546';
+const APP_VERSION='547';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -4342,6 +4357,13 @@ function navToHash(h){
     if(ht!==TAB)go(ht);else if(hs)render();
   }catch(e){}
 }
+/* v547: REDUCED MOTION REACHES THE SCRIPT. The CSS sets scroll-behavior:auto
+   under prefers-reduced-motion, but an explicit smooth behaviour passed to
+   scrollIntoView() overrides the stylesheet, so four jumps still animated for
+   an athlete who had asked the phone not to. */
+function motionOK(){try{return !(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){return true;}}
+function scrollBeh(){return motionOK()?'smooth':'auto';}
+const TAB_TITLES={today:'Today',program:'Program',fuel:'Fuel',progress:'Progress',ref:'Reference',guide:'Settings',quick:'Quick workout'};
 function go(tab){
   // Navigating away from the editor's host view ends the edit rather than
   // letting the wizard follow you and rebuild itself from stored state,
@@ -4350,6 +4372,9 @@ function go(tab){
   TAB=tab;
   $$('.view').forEach(v=>v.classList.remove('active'));
   $('#v-'+tab).classList.add('active');
+  /* v547: the page title names the tab (WCAG 2.4.2), so a screen reader and the
+     phone's recent-apps list say where the athlete is. */
+  try{document.title=(TAB_TITLES[tab]||'CoreForge')+' · CoreForge';}catch(e){}
   $$('.nav button').forEach(b=>{const on=b.dataset.tab===tab;b.classList.toggle('on',on);
     if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   window.scrollTo(0,0);
@@ -4372,7 +4397,7 @@ function openMealPlan(){
      When a block moves behind a tab, every route into it names the tab. */
   REF_TAB='food';
   go('ref');
-  setTimeout(()=>{try{const el=document.getElementById('mealplan');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}},80);
+  setTimeout(()=>{try{const el=document.getElementById('mealplan');if(el)el.scrollIntoView({behavior:scrollBeh(),block:'start'});}catch(e){}},80);
 }
 // User taps a bottom-nav tab -> record a history entry so the phone's Back
 // button steps back through tabs instead of closing the app.
@@ -4383,7 +4408,7 @@ function navTo(tab){
 }
 $$('.nav button').forEach(b=>b.addEventListener('click',()=>{haptic(10);navTo(b.dataset.tab);}));
 // Top-bar gear: jump to the Settings tab and scroll to its preferences section.
-function openSettings(){haptic(10);navTo('guide');setTimeout(()=>{const s=$('#settingsAnchor');if(s)s.scrollIntoView({behavior:'smooth',block:'start'});},80);}
+function openSettings(){haptic(10);navTo('guide');setTimeout(()=>{const s=$('#settingsAnchor');if(s)s.scrollIntoView({behavior:scrollBeh(),block:'start'});},80);}
 
 /* ============================ SHEET ============================ */
 // Opening a sheet pushes a history entry so Back closes the sheet (not the app).
@@ -4487,6 +4512,7 @@ function openSheet(html){
   $('#scrim').classList.add('open');document.body.style.overflow='hidden';
   if(!already){try{history.pushState({cf:'sheet'},'');}catch(e){}}
   try{s.focus({preventScroll:true});}catch(e){try{s.focus();}catch(e2){}}
+  try{linkFieldLabels(s);}catch(e){}
 }
 /* Anything a sheet started that outlives its markup must be stopped when the sheet
    goes away by ANY route — including a scrim tap or the Android Back button, which
@@ -4836,7 +4862,28 @@ function render(){
      against a future change that lets the boundary rethrow — the same call as
      v287's wantAnchor and v301's _macrosMissing, both recorded as equivalent
      mutants rather than papered over with a check that proves nothing. */
-  finally{_clearItemsMemo();}
+  finally{_clearItemsMemo();try{linkFieldLabels(document.querySelector('.view.active'));}catch(e){}}
+}
+/* v547: EVERY FORM CONTROL HAS A NAME A SCREEN READER CAN READ. A scan found 29
+   inputs and selects with a visible <label> beside them that was never linked
+   to them (no for=, not wrapping), so a screen reader announced "edit text"
+   and nothing else. One pass, after every paint and every sheet: a control
+   that already has a name is left exactly as it is; one sitting in a .field
+   whose first <label> is unlinked takes that label's words as its aria-label.
+   No ids are invented, so the duplicate-id class this file fights is not fed. */
+function linkFieldLabels(root){
+  if(!root||!root.querySelectorAll)return 0;
+  let n=0;
+  root.querySelectorAll('.field').forEach(f=>{
+    const lab=f.querySelector(':scope > label');if(!lab||lab.htmlFor)return;
+    const words=(lab.textContent||'').replace(/\s+/g,' ').trim();if(!words)return;
+    const c=f.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea');
+    if(!c||lab.contains(c))return;
+    if(c.getAttribute('aria-label')||c.getAttribute('aria-labelledby'))return;
+    if(c.labels&&c.labels.length)return;
+    c.setAttribute('aria-label',words.slice(0,80));n++;
+  });
+  return n;
 }
 function _render(){
   updatePill();
@@ -4887,6 +4934,7 @@ function renderToday(){
   if(STATE.progressPtr>=SESSIONS_PER_CYCLE*TOTAL_CYCLES){v.innerHTML=finishedHTML();return;}
   v.innerHTML=todayWorkoutHTML();
   wireToday();
+  try{showInstallHint();}catch(e){}   // v547: the re-render must not take the install offer with it
 }
 
 // Comprehensive onboarding wizard. Same function powers first-run setup AND the
@@ -5120,7 +5168,7 @@ function wireOnboard(){
     const bad=obStepError(n);
     if(!bad)return false;
     const e=$('#'+bad.id);
-    if(e){e.classList.add('bad');try{e.scrollIntoView({block:'center',behavior:'smooth'});e.focus({preventScroll:true});}catch(_){e.focus();}}
+    if(e){e.classList.add('bad');try{e.scrollIntoView({block:'center',behavior:scrollBeh()});e.focus({preventScroll:true});}catch(_){e.focus();}}
     toast(bad.msg);haptic(20);
     return true;
   };
@@ -8271,6 +8319,7 @@ function wireToday(){
   const fin=$('#finishSession');if(fin)fin.onclick=finishSession;
 }
 function ensureLog(){const p=STATE.progressPtr;if(!STATE.logs[p])STATE.logs[p]={date:todayISO(),ex:{},feel:null,done:false};return STATE.logs[p];}
+const _PR_TICK={};
 function toggleEx(exId){
   const sess=buildSession(STATE.progressPtr);const m=[...sess.main,sess.finisher].find(x=>x.exId===exId);
   const log=ensureLog();const st=log.ex[exId]||{sets:[],done:false};
@@ -8289,9 +8338,20 @@ function toggleEx(exId){
      is a whole-movement control, so it round-trips: what the tick wrote, the
      untick takes back. There is nothing finer to restore — the tick had already
      overwritten any individual marks. */
-  if(st.done){st.sets=Array.from({length:m.sets},()=>true);recordPR(exId,m);}
-  else st.sets=[];
-  log.ex[exId]=st;save();haptic(14);renderToday();
+  /* v547: the tick records through recordPRFromActual() like every other path,
+     and remembers what the record was before it, so an untick takes back a
+     record the tick itself added. It used to leave STATE.prs raised for a
+     movement the athlete had just un-done. Tab memory only: a record that has
+     moved on since (a real set beat it) is not touched. */
+  const _prK=STATE.progressPtr+':'+exId;
+  log.ex[exId]=st;
+  if(st.done){st.sets=Array.from({length:m.sets},()=>true);
+    const was=STATE.prs[exId];try{recordPRFromActual(exId);}catch(e){}
+    if(STATE.prs[exId]!==was)_PR_TICK[_prK]={was,set:STATE.prs[exId]};}
+  else{st.sets=[];const k=_PR_TICK[_prK];
+    if(k&&STATE.prs[exId]===k.set){if(typeof k.was==='number')STATE.prs[exId]=k.was;else delete STATE.prs[exId];}
+    delete _PR_TICK[_prK];}
+  save();haptic(14);renderToday();
 }
 function toggleSet(exId,i){
   const sess=buildSession(STATE.progressPtr);const m=[...sess.main,sess.finisher].find(x=>x.exId===exId);
@@ -8367,11 +8427,13 @@ function saveActual(exId,forced){
 }
 /* A personal record is what you DID. Falls back to the prescription only when
    nothing was entered, so upgrading installs keep their existing figures. */
-function recordPRFromActual(exId){
+function recordPRFromActual(exId,mHint){
   try{
     const log=ensureLog();const st=log.ex[exId];if(!st||!st.done)return;
     const sess=buildSession(STATE.progressPtr);
-    const m=[...sess.main,sess.finisher].find(x=>x&&x.exId===exId);if(!m)return;
+    /* mHint: the player's own item, for the move the rebuild and the player
+       disagree about (v541) — the same fallback markSetFromTimer() uses. */
+    const m=[...sess.main,sess.finisher].find(x=>x&&x.exId===exId)||(mHint&&mHint.exId===exId?mHint:null);if(!m)return;
     /* `st.actual>0` fell back to the PRESCRIPTION for a recorded zero, which
        is how a PR badge appeared on a movement the athlete logged 0 reps in.
        A recorded number of any size is what they DID; only an absent one may
@@ -8381,9 +8443,6 @@ function recordPRFromActual(exId){
     const cur=STATE.prs[exId]||0;
     if(val>cur){STATE.prs[exId]=val;save();}
   }catch(e){}
-}
-function recordPR(exId,m){
-  const cur=STATE.prs[exId]||0;if(m.target>cur){STATE.prs[exId]=m.target;}
 }
 /* How the last block actually went, as a fraction of what was asked. Feeds the
    feel chip's adjustment so the engine has an objective signal alongside the
@@ -8737,7 +8796,10 @@ function plSegsHTML(){return PLAYER.items.map((m,idx)=>`<div class="pl-seg ${idx
    fails removes itself and leaves the plain disc behind it. */
 function plRingMediaHTML(ex){
   if(!ex)return '';
-  if(ex.vid)return `<div class="pl-ringmedia"><video src="${ex.vid}" autoplay loop muted playsinline
+  /* v547: the still is the poster, so the ring shows the move from the first
+     frame instead of a blank disc while the clip decodes — and an athlete who
+     has asked the phone to cut motion gets the still, not a looping clip. */
+  if(ex.vid&&(motionOK()||!ex.img))return `<div class="pl-ringmedia"><video src="${ex.vid}"${ex.img?` poster="${ex.img}"`:''} autoplay loop muted playsinline
     onerror="(function(v){var i=new Image();i.onerror=function(){i.remove();};i.src='${ex.img||''}';v.replaceWith(i);})(this)"></video></div>`;
   if(ex.img)return `<div class="pl-ringmedia"><img src="${ex.img}" alt="" onerror="this.remove()"></div>`;
   return '';
@@ -9269,7 +9331,7 @@ function openPlayer(opts){
     tempo:_tempo,
     t0:monoNow(),pausedMs:0,pauseAt:null,budget:plBudgetMin(items,_tempo),overNudged:false,lastPauseNudge:0,
     day:todayISO()};   // the day the session was started on, for a commit after midnight (v546)
-  $('#player').classList.add('open');document.body.style.overflow='hidden';
+  $('#player').classList.add('open');document.body.style.overflow='hidden';try{overlayA11ySync();}catch(_){}
   /* THE PUSH IS DEFERRED FOR THE REASON openQuick() AND _runHiit() ALREADY
      DEFER THEIRS, and this opener is the third member of that class. Four
      overlay openers push a history entry; two waited a tick and two did not,
@@ -9336,6 +9398,56 @@ function weightsTargetFor(k){
    last time, so that is what this stores and what it hands back the next time
    the same movement comes up. */
 function liftLog(){return Array.isArray(STATE.liftLog)?STATE.liftLog:(STATE.liftLog=[]);}
+/* ===================== LIFT BOARD (v547) =====================
+   Every loaded set is logged (load, reps, reps in reserve) and was only ever
+   read back to pre-fill the next one, so the athlete could not see whether
+   they were getting stronger with weights. One row per lift: the heaviest
+   load, the best estimated one-rep max and when it was set, and a line of
+   that estimate by date. The estimate is Epley's (load × (1 + reps/30)) and
+   is only taken from sets of 1-12 reps, where it means something; a lift with
+   no such set shows its heaviest load alone. */
+function e1rmKg(r){
+  if(!r||typeof r.loadKg!=='number'||!(r.loadKg>0))return null;
+  const reps=(typeof r.reps==='number'&&r.reps>0)?r.reps:1;
+  if(reps>12)return null;
+  return reps===1?r.loadKg:r.loadKg*(1+reps/30);
+}
+function liftSummary(exId){
+  const rs=liftLog().filter(r=>r&&r.exId===exId&&isDateISO(r.date)&&typeof r.loadKg==='number'&&r.loadKg>0)
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if(!rs.length)return null;
+  let heavy=rs[0],best=null;const byDay={};
+  rs.forEach(r=>{if(r.loadKg>heavy.loadKg)heavy=r;const v=e1rmKg(r);
+    if(v!=null){if(!best||v>best.v)best={v,r};if(!(byDay[r.date]>=v))byDay[r.date]=v;}});
+  return {exId,heavy,best,sets:rs.length,last:rs[rs.length-1].date,curve:Object.keys(byDay).sort().map(k=>byDay[k])};
+}
+function sparkSVG(vals,label){
+  if(!vals||vals.length<2)return '';
+  const W=90,H=26,mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1;
+  const pts=vals.map((v,i)=>(2+i*(W-4)/(vals.length-1)).toFixed(1)+','+(2+(1-(v-mn)/rg)*(H-4)).toFixed(1)).join(' ');
+  return `<svg role="img" aria-label="${_ve(label)}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="flex:0 0 auto"><polyline points="${pts}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function liftBoardHTML(){
+  try{
+    const ids=[...new Set(liftLog().filter(r=>r&&EX[r.exId]).map(r=>r.exId))];
+    const list=ids.map(liftSummary).filter(Boolean).sort((a,b)=>String(b.last).localeCompare(String(a.last)));
+    if(!list.length)return '';
+    const u=loadUnit(),show=kg=>r1(loadShow(kg));
+    let h=`<div class="section-label">Weights · your lifts</div><div class="card pad" data-lift-board="${list.length}">`;
+    list.forEach((s,i)=>{
+      const nm=_ve(EX[s.exId].name);
+      const est=s.best?`Best est. 1RM <b style="color:var(--gold)">${show(s.best.v)} ${u}</b> <span class="muted">(${show(s.best.r.loadKg)} ${u} × ${s.best.r.reps||1} on ${_ve(s.best.r.date)})</span>`:'';
+      const up=s.curve.length>1?Math.round((s.curve[s.curve.length-1]-s.curve[0])/s.curve[0]*100):null;
+      h+=`<div class="row" data-lift-row="${s.exId}" style="gap:10px;align-items:center;justify-content:space-between;${i?'border-top:1px solid var(--line);':''}padding:8px 0">
+        <div style="min-width:0"><b class="sm">${nm}</b>
+          <div class="tiny muted">Heaviest <b style="color:var(--ink)">${show(s.heavy.loadKg)} ${u}</b> · ${plural(s.sets,'set')} logged${up!=null?` · <b style="color:${up>=0?'var(--green)':'var(--muted)'}">${up>=0?'+':''}${up}%</b> since your first`:''}</div>
+          ${est?`<div class="tiny" style="margin-top:2px">${est}</div>`:''}</div>
+        ${sparkSVG(s.curve,EX[s.exId].name+' estimated one-rep max over '+plural(s.curve.length,'day')+', from '+show(s.curve[0])+' to '+show(s.curve[s.curve.length-1])+' '+u)}
+      </div>`;
+    });
+    return h+`</div>`;
+  }catch(e){return '';}
+}
 function lastLift(exId){
   /* BY DATE, NOT BY POSITION. holdLast() two thousand lines away sorts
      before it takes the last row and this did not — one of a pair guarded
@@ -9410,9 +9522,9 @@ function openLiftLog(items){
     return `<div style="padding:8px 0;border-top:1px solid var(--line)">
       <div class="sm"><b>${_ve(ex.name)}</b>${prev?`<span class="tiny muted"> · last time ${prev.loadKg!=null?r1(loadShow(prev.loadKg))+' '+u+' × ':''}${prev.reps||'—'}</span>`:'<span class="tiny muted"> · first time</span>'}${aim}</div>
       <div class="row" style="gap:8px;margin-top:5px">
-        <input id="lf-l-${i}" type="number" inputmode="decimal" placeholder="${u}" value="${pl}" style="flex:1;min-width:0">
-        <input id="lf-r-${i}" type="number" inputmode="numeric" placeholder="reps" value="${pr}" style="flex:1;min-width:0">
-        <select id="lf-e-${i}" style="flex:1.1;min-width:0;padding:9px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line);font-size:13px">
+        <input id="lf-l-${i}" type="number" inputmode="decimal" enterkeyhint="next" aria-label="${_ve(ex.name)} load in ${u}" placeholder="${u}" value="${pl}" style="flex:1;min-width:0">
+        <input id="lf-r-${i}" type="number" inputmode="numeric" enterkeyhint="next" aria-label="${_ve(ex.name)} reps" placeholder="reps" value="${pr}" style="flex:1;min-width:0">
+        <select id="lf-e-${i}" aria-label="${_ve(ex.name)} reps in reserve" style="flex:1.1;min-width:0;padding:9px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line);font-size:13px">
           <option value="">effort…</option><option value="3">3+ left</option><option value="2">2 left</option>
           <option value="1">1 left</option><option value="0">all out</option></select>
       </div></div>`;
@@ -9446,8 +9558,9 @@ function openLiftLog(items){
 /* Closing the panel must not reach for closeSheet() — there is no sheet open,
    and calling it would pop a history entry the player itself owns. */
 function closeLiftLog(){const p=$('#plLiftPanel');if(p){p.style.display='none';p.innerHTML='';}else closeSheet();}
+const LIFT_REPS_MAX=100;
 function saveLiftLog(exIds){
-  const d=todayISO();const rows=[];let bad=null;
+  const d=todayISO();const rows=[];let bad=null,badReps=null;
   (exIds||[]).forEach((exId,i)=>{
     const L=$('#lf-l-'+i),R=$('#lf-r-'+i),E=$('#lf-e-'+i);
     const load=parseFloat(L&&L.value),reps=parseInt(R&&R.value,10);
@@ -9473,12 +9586,18 @@ function saveLiftLog(exIds){
          itself refuses. A number the athlete is told to stay under has to
          be one they can actually enter. */
       bad=Math.floor(loadShow(LIFT_LOAD_MAX_KG))+' '+loadUnit();return;}
+    /* v547: the same typed-door refusal for the other two boxes. Reps of 9999
+       were stored as typed, and an effort score of 7 was quietly dropped to
+       null while the toast still said the movement was logged. */
+    if(isFinite(reps)&&reps>LIFT_REPS_MAX){badReps='Reps look wrong — enter between 1 and '+LIFT_REPS_MAX;return;}
+    if(rirRaw!==null&&!(isFinite(rirRaw)&&rirRaw>=0&&rirRaw<=5)){badReps='Reps in reserve is 0 to 5 — how many more you could have done';return;}
     rows.push({date:d,exId,
       loadKg:(isFinite(load)&&load>0)?r1(loadToKg(load)):null,
       reps:(isFinite(reps)&&reps>0)?reps:null,
       rir:(rirRaw!==null&&isFinite(rirRaw)&&rirRaw>=0&&rirRaw<=5)?rirRaw:null});
   });
   if(bad){toast('That load looks wrong — enter between 1 and '+bad,4500);return;}
+  if(badReps){toast(badReps,4500);return;}
   const n=rows.length;rows.forEach(r=>liftLog().push(r));
   capLog('liftLog');
   /* A resistance session is training. It credits the day the same way a quick
@@ -9662,6 +9781,8 @@ function plEnterWork(){
   plClear();
   plSaveResume();
   const m=plCur();const ex=EX[m.exId];const isTime=m.unit==='time';
+  try{plAnnounce((ex&&ex.name||'Next move')+'. Set '+(PLAYER.s+1)+' of '+m.sets+'. '+(isTime?fmtTime(m.target):plural(m.target,'rep'))+'.');}catch(e){}
+  try{mediaSessionTitle(ex&&ex.name,'Set '+(PLAYER.s+1)+' of '+m.sets);}catch(e){}
   PLAYER.phase='work';PLAYER.phaseAt=monoNow();PLAYER.deadline=0;   // the timed branch sets its own below; a rep set must not inherit the rest's
   PLAYER.grindSaid=false;   // one acknowledgement per effort; a repeat is a nag
   PLAYER.cues=(ex.cues&&ex.cues.length)?ex.cues.slice():['Brace your core and own every rep.'];
@@ -9783,7 +9904,7 @@ function plAfterSet(){
   // soft toast rather than the athlete finding out later that a set silently
   // never made it into the log — but it must not block plClear()/plS() below.
   let logIssue=false;
-  if(!PLAYER.free){try{markSetFromTimer(m.exId);}catch(e){logIssue=true;}}
+  if(!PLAYER.free){try{markSetFromTimer(m.exId,{deferPR:true});}catch(e){logIssue=true;}}
   /* The player knows exactly how many reps it counted, so it can record the
      truth without asking — only the timed holds and the rep sets the athlete
      cut short need a number, and plTickRep already has it. */
@@ -9798,8 +9919,11 @@ function plAfterSet(){
            only a genuinely absent one may fall back to the prescription. */
         const counted=!_fromWork?undefined:(m.unit==='time')?Math.round(PLAYER.total-PLAYER.remain):PLAYER.repN;
         const done=(typeof counted==='number'&&isFinite(counted)&&counted>=0)?counted:m.target;
-        if(done>=0){st.actual=Math.min(done,m.target);save();try{recordPRFromActual(m.exId);}catch(e){}}
+        if(done>=0){st.actual=Math.min(done,m.target);save();}
       }
+      /* The deferred record, now that the count is known (v547). Runs whether
+         the count was taken here or already stood from an earlier visit. */
+      try{recordPRFromActual(m.exId,m);}catch(e){}
     }catch(e){logIssue=true;}
   }
   if(logIssue)toast('Set completed, but the count may not have saved');
@@ -9841,6 +9965,8 @@ function plEnterRest(dur,type){
      rest could read 85 s after four real minutes. The session clock was already
      derived from a timestamp; these were not. */
   plClear();PLAYER.phase='rest';PLAYER.phaseAt=monoNow();PLAYER.remain=Math.max(1,dur|0);PLAYER.total=PLAYER.remain;
+  try{plAnnounce('Rest, '+plural(PLAYER.remain,'second')+'.');}catch(e){}
+  try{mediaSessionTitle('Rest · '+fmtTime(PLAYER.remain),'CoreForge');}catch(e){}
   PLAYER.deadline=monoNow()+PLAYER.remain*1000;
   const m=plCur();let lead,rx,nextEx;
   if(type==='set'){const ex=EX[m.exId];nextEx=ex;lead='Next set';rx='Set '+(PLAYER.s+1)+' of '+m.sets+' · '+(m.unit==='time'?fmtTime(m.target):plural(m.target,'rep'));}
@@ -9878,13 +10004,19 @@ function plTickRest(){
      never faster than one second per tick. */
   const byTick=PLAYER.remain-1;
   PLAYER.remain=PLAYER.deadline?Math.min(byTick,Math.ceil((PLAYER.deadline-monoNow())/1000)):byTick;
-  if(PLAYER.remain<=3&&PLAYER.remain>0){beepDuck(300);beep(920,.17,0.92);}
-  if(PLAYER.remain<=0){plClear();whenPointerFree('pl',plRestDone);return;}   // never swap the buttons out from under a finger
+  /* v547: the end of rest is FELT as well as heard. With sound off, or in a
+     loud room, the 3-2-1 beeps were the only signal and nothing buzzed, so a
+     rest could end unnoticed. Three short taps, then a double pulse at GO —
+     a pattern unlike the effort's last-three buzz, so the two stay apart. */
+  if(PLAYER.remain<=3&&PLAYER.remain>0){beepDuck(300);beep(920,.17,0.92);haptic(40);}
+  if(PLAYER.remain<=0){haptic([120,80,120]);plClear();whenPointerFree('pl',plRestDone);return;}   // never swap the buttons out from under a finger
   plS('#plNum',fmtTime(PLAYER.remain));plRingSet(PLAYER.remain/PLAYER.total);
 }
 function plRestDone(){plClear();if(PLAYER.pendingNext){PLAYER.pendingNext=false;PLAYER.i++;PLAYER.s=0;}plEnterReady(false);}
 function plEnterDone(){
   plClear();plClockStop();beatStop();PLAYER.phase='done';PLAYER.phaseAt=monoNow();
+  haptic([200,100,200,100,400]);   // v547: the session's end, felt
+  try{plAnnounce('Session complete.');}catch(e){}
   // freeze the clock at the moment of finishing, so the numbers on this screen
   // do not keep climbing while the athlete reads them
   PLAYER.wall=plWallSec();PLAYER.paused=plPausedSec();
@@ -10612,7 +10744,7 @@ function playerSkipRest(){if(PLAYER&&PLAYER.phase==='rest')plRestDone();}
    tapShield is in here for the reason v436 put it on the other overlays: a
    double-tap's second tap must not fall through to the UI beneath. */
 function playerClose(){
-  wakeOff();plClear();plClockStop();beatStop();$('#player').classList.remove('open');document.body.style.overflow='';PLAYER=null;tapShield(400);
+  wakeOff();plClear();plClockStop();beatStop();$('#player').classList.remove('open');try{overlayA11ySync();}catch(_){}document.body.style.overflow='';PLAYER=null;tapShield(400);
   setTimeout(()=>{try{if(!$('#player').classList.contains('open'))$('#player').innerHTML='';}catch(e){}},400);
 }
 /* A BONUS SESSION HAS NO BREADCRUMB TO CLEAR, and this exit never asked.
@@ -11719,7 +11851,7 @@ function _runHiit(sess,list,format){
   ivClear();      // never leave a previous interval ticking alongside the new one
   wakeOn();       // every interval session funnels through here — skipping, ruck, sprints included
   INTV={sess,seq:buildIntervals(list,format),i:0,phase:null,running:true,tid:null,remain:0,total:0,format,workElapsed:0};
-  $('#hiit').classList.add('open');document.body.style.overflow='hidden';
+  $('#hiit').classList.add('open');document.body.style.overflow='hidden';try{overlayA11ySync();}catch(_){}
   // closeSheet() (the chooser that launched us) has a history.back() in flight;
   // pushing synchronously put our entry where that traversal lands and ate it —
   // one Back then skipped a whole tab level.
@@ -11832,6 +11964,8 @@ function ivPaintPaused(){
 }
 function ivRenderStep(idx){
   const step=INTV.seq[idx];const ex=EX[step.exId]||{name:'Work',region:'cardio',img:''};const isWork=step.type==='work';
+  try{plAnnounce((isWork?ex.name:'Rest')+', '+plural(step.secs|0,'second')+'.');}catch(e){}
+  try{mediaSessionTitle(isWork?ex.name:'Rest',plural(step.secs|0,'second'));}catch(e){}
   /* SKIP IS GONE ON A GRINDER AND STOP IS NOT, and the split is the whole
      safety argument. Skipping a station is what breaks an unbroken effort,
      so the button that does it has no place here. Stopping is never removed
@@ -11939,7 +12073,7 @@ function ivTick(){
     const el=gr?(ivSessionSecs()-grinderLeft()):(INTV.total-INTV.remain);
     if(at>0&&el===at){INTV.grindSaid=true;const g=grindLine();if(g)plSay(g);}
   }
-  else if(INTV.remain<=3&&INTV.remain>0){beepDuck(300);beep(920,.17,0.92);}
+  else if(INTV.remain<=3&&INTV.remain>0){beepDuck(300);beep(920,.17,0.92);haptic(40);}   // v547: felt too, as in the player
   if(INTV.remain<=0){beepGo();haptic(30);ivClear();INTV.i++;
     if(INTV.i>=INTV.seq.length){whenPointerFree('iv',ivDone);return;}
     whenPointerFree('iv',()=>{if(INTV)ivStep();});return;}
@@ -12146,7 +12280,7 @@ function hiitQuit(){
    buttons — a pop must not take that, which is the split hiitQuit() already
    has. */
 function hiitClose(){
-  wakeOff();ivClear();$('#hiit').classList.remove('open');document.body.style.overflow='';INTV=null;tapShield(400);
+  wakeOff();ivClear();$('#hiit').classList.remove('open');try{overlayA11ySync();}catch(_){}document.body.style.overflow='';INTV=null;tapShield(400);
   setTimeout(()=>{try{if(!$('#hiit').classList.contains('open'))$('#hiit').innerHTML='';}catch(e){}},400);
 }
 function hiitLogDone(){
@@ -13551,7 +13685,7 @@ function briefStop(){
 }
 function briefHighlight(i){
   try{BRIEF.segs.forEach((_,k)=>{const el=$('#brief-seg-'+k);if(el)el.classList.toggle('on',k===i);});
-    if(i>=0){const el=$('#brief-seg-'+i);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});}
+    if(i>=0){const el=$('#brief-seg-'+i);if(el)el.scrollIntoView({behavior:scrollBeh(),block:'center'});}
   }catch(e){}
 }
 function briefUpdateControls(){
@@ -14237,6 +14371,24 @@ function applyTheme(k){
   r.setProperty('--accInk',t.accInk);r.setProperty('--accSoft',t.soft);
 }
 function setTheme(k){if(!themeName(k))return;STATE.settings.theme=k;save();applyTheme(k);haptic(8);if(TAB==='guide')renderGuide();}
+/* ===================== TEXT SIZE (v547) =====================
+   Every size in the app is in px, so an installed web app ignores the phone's
+   own text-size setting. Two larger steps, applied as zoom on the content and
+   on sheets — never on the hands-free player, whose layout is measured to fit
+   one screen with nothing to scroll. */
+const TEXT_SCALES=[{v:1,label:'Standard'},{v:1.15,label:'Large'},{v:1.3,label:'Larger'}];
+function textScale(){const v=STATE.settings&&STATE.settings.textScale;return TEXT_SCALES.some(s=>s.v===v)?v:1;}
+function applyTextScale(){try{const v=textScale();
+  if(v===1)document.documentElement.style.removeProperty('--cf-ts');else document.documentElement.style.setProperty('--cf-ts',String(v));}catch(e){}}
+function setTextScale(v){
+  if(!TEXT_SCALES.some(s=>s.v===v))return;
+  if(v===1)delete STATE.settings.textScale;else STATE.settings.textScale=v;
+  save();applyTextScale();haptic(8);if(TAB==='guide')renderGuide();
+}
+function textScaleHTML(){
+  const cur=textScale();
+  return `<div class="themerow" role="group" aria-label="Text size">${TEXT_SCALES.map(s=>`<button class="themechip ${s.v===cur?'on':''}"${pressed(s.v===cur)} style="font-size:${Math.round(13*s.v)}px" onclick="setTextScale(${s.v})">${s.label}</button>`).join('')}</div>`;
+}
 function themeChipsHTML(){
   const cur=STATE.settings.theme||THEME_DEFAULT;
   return `<div class="themerow">${Object.keys(THEMES).map(k=>`<button class="themechip ${k===cur?'on':''}"${pressed(k===cur)} style="${k===cur?'background:'+THEMES[k].acc+';color:'+THEMES[k].accInk:''}" onclick="setTheme('${k}')">${THEMES[k].name}</button>`).join('')}</div>`;
@@ -16002,7 +16154,7 @@ function timerHTML(label,secs,isHold,total,ex){
     </div>
   </div>`;
 }
-function markSetFromTimer(exId){
+function markSetFromTimer(exId,opts){
   const sess=buildSession(STATE.progressPtr);let m=[...sess.main,sess.finisher].find(x=>x.exId===exId);
   /* The rebuild and the player can disagree about one move; the player is what
      the athlete is doing, so its item answers rather than a throw (v541). */
@@ -16010,8 +16162,17 @@ function markSetFromTimer(exId){
   if(!m)return;
   const log=ensureLog();const st=log.ex[exId]||{sets:[],done:false};st.sets=Array.isArray(st.sets)?st.sets:[];
   const i=setsDoneFor(st,m);if(i<m.sets)st.sets[i]=true;
-  st.done=setsDoneFor(st,m)>=m.sets;if(st.done)recordPR(exId,m);
-  log.ex[exId]=st;save();if(TAB==='today')renderToday();
+  st.done=setsDoneFor(st,m)>=m.sets;
+  log.ex[exId]=st;
+  /* v547: A RECORD IS WHAT YOU DID. This stamped m.target — the prescription —
+     the moment the last set was marked, and the guided player only measured the
+     counted reps on the NEXT line, so recordPRFromActual() saw 10 of a
+     prescribed 15 under a PR of 15 and kept a record the athlete never set. The
+     player now defers (opts.deferPR) and records after it has the count; every
+     other path records through recordPRFromActual(), which falls back to the
+     target only when no number exists — the same rule saveActual() follows. */
+  if(st.done&&!(opts&&opts.deferPR)){try{recordPRFromActual(exId,m);}catch(e){}}
+  save();if(TAB==='today')renderToday();
 }
 
 /* ===== GUIDED REP CADENCE ===== */
@@ -16539,11 +16700,34 @@ function exDemoHTML(exId){
     <div class="tiny muted" style="margin-top:6px">${note}</div>${more}`;
   }catch(e){return '';}
 }
+/* v547: YOUR RECORD ON THIS MOVE, where the athlete is looking at it. "When
+   did I last do this, and what is my best?" had no answer on the one sheet
+   about the move: personal best, times done, the last date, and the last
+   logged load for a weighted move. Nothing shows for a move never done. */
+function exRecordStats(exId){
+  const o={best:bestFor(exId),done:0,last:null,lift:null};
+  try{allDoneLogs().forEach(l=>{const s=l&&l.ex&&l.ex[exId];
+    if(s&&s.done){o.done++;if(isDateISO(l.completedAt)&&(!o.last||l.completedAt>o.last))o.last=l.completedAt;}});}catch(e){}
+  try{o.lift=lastLift(exId);}catch(e){}
+  return o;
+}
+function exRecordHTML(exId){
+  const ex=EX[exId];if(!ex)return '';
+  const s=exRecordStats(exId);
+  if(!s.best&&!s.done&&!s.lift)return '';
+  const parts=[];
+  if(s.best)parts.push(`Best <b style="color:var(--gold)">${ex.unit==='time'?fmtTime(s.best):plural(s.best,'rep')}</b>`);
+  if(s.done)parts.push(`done <b>${plural(s.done,'time')}</b>`);
+  if(s.last)parts.push(`last on <b>${_ve(s.last)}</b>`);
+  if(s.lift&&s.lift.loadKg!=null)parts.push(`last load <b>${r1(loadShow(s.lift.loadKg))} ${loadUnit()}${s.lift.reps?' × '+s.lift.reps:''}</b>`);
+  return `<div class="note ok" data-ex-record style="margin:0 0 12px"><b>Your record</b> · ${parts.join(' · ')}</div>`;
+}
 function openExerciseInfo(exId){
   const ex=EX[exId];
   openSheet(`
     <h3>${ex.name}</h3>
     <div class="row" style="gap:8px;margin:2px 0 12px"><span class="tag ${ex.region}">${ex.region}</span><span class="chip">${ex.unit==='time'?'Timed hold':'Reps'}</span></div>
+    ${exRecordHTML(exId)}
     ${ex.img?`<img class="exphoto" src="${ex.img}" alt="">`:emblemHTML(ex)}
     <div class="note fire">${ex.why}</div>
     <div class="section-label" style="margin-top:6px">How to do it</div>
@@ -16593,6 +16777,51 @@ function programVsGoalHTML(){
       <div class="tiny muted" style="margin-top:6px">The date you are on track for is on <b>Progress ▸ Body</b>.</div></div>`;
   }catch(e){return '';}
 }
+/* ===================== THE WEEK ON PAPER (v547) =====================
+   A sheet taped to the wall of a home gym keeps the plan in view without the
+   phone. The next week of sessions — exactly what Today will build, read
+   from buildSession() — previewed in a sheet, then printed through a
+   print-only copy at the end of <body>; @media print hides everything else.
+   Sessions that will be built from a re-test the athlete has not taken yet
+   cannot be known, so the list stops at the block boundary. */
+function printWeekSessions(){
+  const out=[];const total=SESSIONS_PER_CYCLE*TOTAL_CYCLES;
+  const n=Math.max(1,Math.min(7,weeklyTarget()||5));
+  const start=STATE.progressPtr|0;
+  for(let p=start;p<Math.min(total,start+n);p++){
+    if(p>start&&p%SESSIONS_PER_CYCLE===0)break;
+    try{const s=buildSession(p);const pos=posOf(p);if(!s)break;
+      const items=[...(s.main||[]),s.finisher].filter(m=>m&&EX[m.exId]);
+      const name=(s.session&&s.session.name)||(pos.session&&pos.session.name)||'Session';
+      out.push({p,name,week:(pos.cycle*WEEKS_PER_CYCLE)+pos.week,items});
+    }catch(e){break;}
+  }
+  return out;
+}
+function printWeekHTML(){
+  const ss=printWeekSessions();
+  const rx=m=>m.sets+' × '+(m.unit==='time'?fmtTime(m.target):plural(m.target,'rep'))+(m.rest?' · rest '+fmtTime(m.rest):'');
+  return `<div class="pw-sheet"><h1 style="font-size:20px;margin:0 0 4px">CoreForge · the week ahead</h1>
+    <div style="font-size:12px;margin:0 0 12px;opacity:.75">Printed ${_ve(todayISO())} · ${plural(ss.length,'session')}. Tick each set as you go.</div>
+    ${ss.map((s,i)=>`<div class="pw-sess" style="margin:0 0 14px;break-inside:avoid">
+      <div style="font-weight:800;font-size:14px;border-bottom:1px solid currentColor;padding-bottom:3px;margin-bottom:4px">Session ${i+1} · ${_ve(s.name)} <span style="font-weight:400;opacity:.7">· week ${s.week}</span></div>
+      ${s.items.map(m=>`<div class="pw-row" style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:2px 0"><span>☐ ${_ve(EX[m.exId].name)}</span><span>${_ve(rx(m))}</span></div>`).join('')}
+    </div>`).join('')}</div>`;
+}
+function openPrintWeek(){
+  const ss=printWeekSessions();
+  if(!ss.length){toast('Nothing left to print in this block');return;}
+  openSheet(`<h3>🖨 The week ahead</h3><p class="muted sm" style="margin:2px 0 10px">The next ${plural(ss.length,'session')}, as Today will build them. Print it, or save it as a PDF from the print screen.</p>
+    <div class="card pad" style="max-height:52vh;overflow:auto">${printWeekHTML()}</div>
+    <button class="btn primary" style="margin-top:12px" onclick="doPrintWeek()">Print</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Close</button>`);
+}
+function doPrintWeek(){
+  let host=document.getElementById('printWeek');
+  if(!host){host=document.createElement('div');host.id='printWeek';document.body.appendChild(host);}
+  host.innerHTML=printWeekHTML();
+  try{window.print();}catch(e){toast('This browser cannot print from here');}
+}
 function renderProgram(){
   const v=$('#v-program');
   if(!STATE.baseline){v.innerHTML=`<h2 class="vtitle">Program</h2><div class="note info">Complete your <b>baseline assessment</b> on the Today tab to generate your personalised ${TOTAL_CYCLES}-block program.</div>`;return;}
@@ -16619,6 +16848,7 @@ function renderProgram(){
      so there is no branch here to drift. */
   let h=`<h2 class="vtitle">Your Program</h2><div class="vsub">${TOTAL_CYCLES} blocks of ${SESSIONS_PER_CYCLE} sessions — ${SESSIONS_PER_CYCLE*TOTAL_CYCLES} in all, about <b>${_pw} weeks</b> at your ${_wt} session${_wt===1?'':'s'} a week. ${PHASE1_CYCLES===1?'The first block is':'The first '+PHASE1_CYCLES+' blocks are'} core &amp; abs, then a full-body split. The load climbs through the block, then week ${WEEKS_PER_CYCLE} steps back off the peak.</div>`;
   h+=programVsGoalHTML();
+  h+=`<button class="btn ghost sm" style="width:auto;margin:0 0 12px" onclick="openPrintWeek()">🖨 Print the week ahead</button>`;   // v547
   /* The alternate-session tiles used to sit here. They are choices about TODAY —
      "not the planned session, something else instead" — and Program is the
      54-week calendar, so an athlete looking for a five-minute substitute had no
@@ -16743,7 +16973,9 @@ function _renderProgressPaint(){
   h+=progressTabsHTML();
   if(P==='summary'){
   h+=homeSummaryHTML();
+  if(STATE.baseline)h+=bestStreakHTML();   // v547
   h+=todayActivityHTML();
+  h+=readinessTrendHTML();   // v547
   h+=`<button class="btn ghost" style="margin:0 0 8px" onclick="weeklyRecap()">🎙️ Weekly recap — hear it from your coach</button>`;
   h+=`<button class="btn ghost" style="margin:0 0 12px" onclick="openStandards()">🏅 Strength standards &amp; 1RM calculator</button>`;
   // core score ring + level
@@ -16825,6 +17057,7 @@ function _renderProgressPaint(){
       <button class="btn sm primary" style="flex:0 0 auto" onclick="retestNow()">Re-test</button></div></div>`;
   // strength trend charts (baseline + re-tests)
   h+=strengthTrendHTML();
+  h+=liftBoardHTML();   // v547: what the weights log says, read back
   h+=holdTrackerHTML();
   h+=sessionHistoryHTML();
   // PRs
@@ -17823,6 +18056,29 @@ async function checkStoragePersist(){
   try{if(TAB==='guide')renderGuide();else if(TAB==='today'&&storageAtRisk()&&backupNudgeHTML())renderToday();}catch(e){}
   return _storagePersisted;
 }
+/* ===================== WHAT THE APP IS STORING (v547) =====================
+   Nothing said how much the phone was holding until it was already full, and
+   the quota warning in save() fires only then. The training record, the two
+   one-step-back snapshots, the photos and the offline pack, in plain sizes,
+   with a warning while there is still room to act on it. Read-only: this
+   changes nothing it measures. */
+function _lsBytes(k){try{const v=localStorage.getItem(k);return v?v.length*2:0;}catch(e){return 0;}}
+function fmtBytes(b){if(!(b>0))return '0 KB';if(b<1024*1024)return Math.max(1,Math.round(b/1024))+' KB';return (Math.round(b/1024/1024*10)/10)+' MB';}
+function storageUsage(){
+  const data=_lsBytes(STORE_KEY),snaps=_lsBytes(PREIMPORT_KEY)+_lsBytes(CROSSTAB_KEY);
+  let all=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);all+=((k||'').length+(localStorage.getItem(k)||'').length)*2;}}catch(e){}
+  const LS_BUDGET=5*1024*1024;
+  return {data,snaps,all,pct:Math.round(all/LS_BUDGET*100),photos:Array.isArray(STATE.photos)?STATE.photos.length:0};
+}
+function storageUsageHTML(){
+  try{
+    const u=storageUsage();
+    const warn=u.pct>=70?`<div class="note warn" style="margin:6px 0 0"><b>The quick store is ${u.pct}% full.</b> Download a backup now, while there is still room to save.</div>`:'';
+    setTimeout(()=>{try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(est=>{const el=document.getElementById('storEst');
+      if(el&&est&&est.quota>0)el.textContent=' · everything this app keeps on the phone, offline pack and photos included: '+fmtBytes(est.usage)+' of the '+fmtBytes(est.quota)+' this browser allows';}).catch(()=>{});}catch(e){}},0);
+    return `<div class="tiny muted" data-storage-usage="${u.data}" style="margin:0 0 10px">💾 Training record <b style="color:var(--ink)">${fmtBytes(u.data)}</b>${u.snaps?` · undo snapshots ${fmtBytes(u.snaps)}`:''} · ${plural(u.photos,'progress photo')}<span id="storEst"></span>.</div>${warn}`;
+  }catch(e){return '';}
+}
 function storageNoteHTML(){
   if(_storagePersisted===true)return `<p class="sm muted" data-storage="kept" style="margin:0 0 10px">🔒 This browser has agreed to keep the app's data. It will not delete it to free space.</p>`;
   if(_storagePersisted===false)return `<div class="note warn" data-storage="risk" style="margin:0 0 10px"><b>This browser may delete your data to free space.</b> It has not agreed to keep it, so a phone low on storage can clear your training history and your progress photos. Save a backup often. Installing the app to the home screen usually fixes this.</div>`;
@@ -17880,8 +18136,31 @@ function openGrocery(){
     <h3>🛒 Grocery list</h3>
     <div class="tiny muted" style="margin-bottom:10px">${_ve(dietLabel())} · from today's ${plural(recs.length,'meal')} · tap to check off</div>
     <div class="card pad">${items.map(x=>{const on=groceryTicked(g.date,x);return `<label class="kv" style="cursor:pointer;border-top:1px solid var(--line);opacity:${on?.4:1}"><span>${_ve(x)}</span><input type="checkbox" data-grocery="${_ve(x)}" ${on?'checked':''} onchange="this.closest('label').style.opacity=this.checked?.4:1;toggleGrocery(this.dataset.grocery)" style="width:20px;height:20px;flex:0 0 auto"></label>`;}).join('')}</div>
-    <button class="btn primary" style="margin-top:12px" onclick="closeSheet()">Done</button>
+    <button class="btn ghost" style="margin-top:12px" onclick="shareGrocery()">📤 Share or copy the list</button>
+    <button class="btn primary" style="margin-top:8px" onclick="closeSheet()">Done</button>
   `);
+}
+/* v547: THE LIST LEAVES THE PHONE ONLY WHERE THE ATHLETE SENDS IT. A grocery
+   list that cannot reach the notes app or a partner's phone gets copied out by
+   hand. The unticked items, as plain text, through the system share sheet;
+   where there is none, to the clipboard. CoreForge itself sends nothing. */
+function groceryText(){
+  const g=groceryItems();const left=g.items.filter(x=>!groceryTicked(g.date,x));
+  return {left,total:g.items.length,text:'CoreForge grocery list ('+g.date+')\n'+left.map(x=>'☐ '+x).join('\n')};
+}
+async function shareGrocery(){
+  try{
+    const t=groceryText();
+    if(!t.left.length){toast('Everything is ticked off — nothing left to buy');return;}
+    if(navigator.share){
+      try{await navigator.share({title:'Grocery list',text:t.text});return;}
+      catch(e){if(e&&e.name==='AbortError')return;}
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(t.text);toast('Copied '+plural(t.left.length,'item')+' — paste it anywhere');return;
+    }
+    toast('This phone cannot share or copy from here');
+  }catch(e){toast('Could not share the list');}
 }
 /* #7 — Shareable milestone card (rendered to a 1080² canvas → share/download). */
 function shareMilestoneById(id){const a=ACHIEVEMENTS.find(x=>x.id===id);if(a)shareMilestone(a);}
@@ -17978,7 +18257,7 @@ let OP=null;
 function startOp(id){
   const op=OPS.find(o=>o.id===id);if(!op)return;closeSheet();
   OP={op,elapsed:0,iv:null,running:false};
-  $('#hiit').classList.add('open');document.body.style.overflow='hidden';
+  $('#hiit').classList.add('open');document.body.style.overflow='hidden';try{overlayA11ySync();}catch(_){}
   // closeSheet() two lines above has a history.back() still in flight. This is
   // the opener that proved a 0ms timer is not enough — see pushOverlayState().
   pushOverlayState({cf:'op'},()=>!!OP,()=>{if(OP)OP.hist=1;});
@@ -18372,6 +18651,34 @@ function readinessSlump(){
       if(r&&r.score>0)out.push(r.score);}
     return out.length===3&&(out.reduce((a,b)=>a+b,0)/3)<55;
   }catch(e){return false;}
+}
+/* ===================== READINESS, READ BACK (v547) =====================
+   The athlete rates sleep, soreness and energy each day, and those ratings
+   only ever moved the load quietly. Fourteen days as a strip, the three
+   averages, and which of the three is lowest — the one worth fixing first.
+   Local-date keys throughout, the same as readinessSlump() (see its note). */
+function readinessWindow(days){
+  const out=[];const R=STATE.readiness||{};
+  for(let i=days-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=localISO(d);
+    const r=R[k];out.push({k,r:(r&&typeof r==='object'&&typeof r.score==='number'&&isFinite(r.score))?r:null});}
+  return out;
+}
+function readinessTrendHTML(){
+  try{
+    const w=readinessWindow(14);const got=w.filter(x=>x.r);
+    if(got.length<2)return '';
+    const avg=f=>{const v=got.map(x=>x.r[f]).filter(n=>typeof n==='number'&&isFinite(n));return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;};
+    const A={sleep:avg('sleep'),sore:avg('sore'),energy:avg('energy'),score:avg('score')};
+    const names={sleep:'Sleep',sore:'Soreness',energy:'Energy'};
+    const low=['sleep','sore','energy'].filter(k=>A[k]!=null).sort((a,b)=>A[a]-A[b])[0];
+    const col=s=>s>=80?'var(--green)':s>=60?'var(--gold)':s>=40?'var(--fire-l)':'var(--red,#ff6b6b)';
+    const cells=w.map(x=>`<span title="${x.k}${x.r?': '+x.r.score+'%':': no check-in'}" style="flex:1;height:22px;border-radius:5px;background:${x.r?col(x.r.score):'var(--card2)'};${x.r?'':'border:1px dashed var(--line);'}"></span>`).join('');
+    const tip=(low&&A[low]<60)?` <b>${names[low]}</b> is your lowest — the one most worth fixing first.`:' All three are holding up.';
+    return `<div class="section-label">Readiness · last 14 days</div><div class="card pad" data-readiness-trend="${got.length}">
+      <div role="img" aria-label="Readiness for the last 14 days: ${got.length} check-ins, average ${A.score} percent" style="display:flex;gap:3px">${cells}</div>
+      <div class="tiny muted" style="margin-top:8px">${plural(got.length,'check-in')} · average <b style="color:var(--ink)">${A.score}%</b> · sleep ${A.sleep??'—'} · soreness ${A.sore??'—'} · energy ${A.energy??'—'} (out of 100, higher is better).${tip}</div>
+    </div>`;
+  }catch(e){return '';}
 }
 let _rdy={};
 function openReadiness(){
@@ -18825,6 +19132,60 @@ function trimRemembered(list){
   const clean=(Array.isArray(list)?list:[]).map(rememberedRow).filter(Boolean);
   return clean.filter(x=>x.fav).concat(
          clean.filter(x=>!x.fav).sort((a,b)=>b.at-a.at).slice(0,FOOD_RECENTS_MAX));
+}
+/* ======================= REPEAT A MEAL (v547) =======================
+   The athlete eats the same breakfasts. Every row was typed or searched again
+   from scratch, one at a time — the biggest daily friction in the app. A chip
+   offers each of yesterday's meals that today does not have yet, and copies
+   its rows through pushFoodRow(), the one writer, so the protein-habit sync
+   still runs. A dashboard screenshot row (src:'shot') is a running total of
+   a whole day, not a food, so it is never copied. One Undo takes back exactly
+   the rows that one tap added — the row objects themselves, so a food logged
+   since is never touched. */
+let _REPEAT_UNDO=null;
+function yesterdayISO(){const d=new Date();d.setDate(d.getDate()-1);return localISO(d);}
+function repeatableRows(dayKey,meal){
+  const day=nut().days&&nut().days[dayKey];
+  const rows=(day&&Array.isArray(day.food))?day.food:[];
+  return rows.filter(r=>r&&typeof r==='object'&&r.src!=='shot'&&(mealKey(r.meal)||'s')===meal&&String(r.name||'').trim());
+}
+function repeatMeal(dayKey,meal){
+  if(!mealKey(meal)||!isDateISO(dayKey)||dayKey===todayISO())return 0;
+  const src=repeatableRows(dayKey,meal);if(!src.length){toast('Nothing to repeat from that meal');return 0;}
+  const d=nutToday();if(!Array.isArray(d.food))d.food=[];
+  const added=[];
+  src.forEach(r=>{pushFoodRow(r.name,r.kcal,r.p,r.c,r.f,meal,r.portion,r.calc);
+    const row=d.food[d.food.length-1];if(row)added.push(row);});
+  _REPEAT_UNDO={day:todayISO(),rows:added,meal};
+  save();
+  const lab=(MEALS.find(m=>m[0]===meal)||['',''])[1].replace(/^\S+\s/,'').toLowerCase();
+  toast('Added '+plural(src.length,'item')+' from '+(dayKey===yesterdayISO()?'yesterday':'that day')+'\'s '+lab);
+  try{renderFuel();}catch(e){}
+  return src.length;
+}
+function undoRepeatMeal(){
+  const u=_REPEAT_UNDO;_REPEAT_UNDO=null;
+  if(!u||u.day!==todayISO()){toast('Nothing to undo');try{renderFuel();}catch(e){}return 0;}
+  const d=nutToday();const before=(d.food||[]).length;
+  /* By identity: the very rows the tap pushed. A food logged a millisecond
+     later has its own object, so it can never be mistaken for one of them. */
+  d.food=(d.food||[]).filter(r=>!(r&&u.rows.includes(r)));
+  const n=before-d.food.length;syncProteinHabit();save();
+  toast(n?('Removed '+plural(n,'item')):'Nothing to undo');try{renderFuel();}catch(e){}
+  return n;
+}
+function repeatMealHTML(){
+  try{
+    const y=yesterdayISO();const today=(nutToday().food||[]);
+    const chips=MEALS.filter(([k])=>!today.some(r=>r&&(mealKey(r.meal)||'s')===k)).map(([k,l])=>{
+      const rows=repeatableRows(y,k);if(!rows.length)return '';
+      const kc=rows.reduce((a,r)=>a+(+r.kcal||0),0);
+      return `<button class="chip" data-repeat-meal="${k}" onclick="repeatMeal('${y}','${k}')" aria-label="Log yesterday's ${_ve(l.replace(/^\S+\s/,''))} again: ${rows.length} item${rows.length===1?'':'s'}, ${Math.round(kc)} kcal">↻ ${l} again · ${Math.round(kc)} kcal</button>`;
+    }).filter(Boolean);
+    const undo=(_REPEAT_UNDO&&_REPEAT_UNDO.day===todayISO())?`<button class="chip" data-repeat-undo onclick="undoRepeatMeal()">↩ Undo repeat</button>`:'';
+    if(!chips.length&&!undo)return '';
+    return `<div data-repeat-row style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px"><span class="tiny muted" style="width:100%">Same as yesterday?</span>${chips.join('')}${undo}</div>`;
+  }catch(e){return '';}
 }
 function pushFoodRow(name,kcal,p,c,f,meal,portion,calc,src){
   const d=nutToday();if(!Array.isArray(d.food))d.food=[];
@@ -19321,7 +19682,7 @@ async function searchOnline(){
 }
 function openFoodSearch(){
   openSheet(`<h3>🔎 Search foods</h3>
-    <div class="field" style="margin-bottom:8px"><input id="fs-q" placeholder="Search e.g. chicken, oats, yogurt…" autocomplete="off" oninput="renderFoodSearch(this.value)" onkeydown="if(event.key==='Enter')searchOnline()"></div>
+    <div class="field" style="margin-bottom:8px"><input id="fs-q" type="search" enterkeyhint="search" aria-label="Search foods" placeholder="Search e.g. chicken, oats, yogurt…" autocomplete="off" oninput="renderFoodSearch(this.value)" onkeydown="if(event.key==='Enter')searchOnline()"></div>
     <div class="btnrow" style="gap:8px;margin-bottom:6px">
       <button class="btn sm ghost" onclick="searchOnline()">🌐 Search packaged foods</button>
       <button class="btn sm ghost" onclick="scanBarcode()">📸 Scan barcode</button>
@@ -19444,11 +19805,11 @@ function openQuickAdd(pre){
     <div class="field"><label for="fa-name">Food</label><input id="fa-name" value="${_ve(pre.name||'')}" placeholder="e.g. Chicken &amp; rice"></div>
     <div class="btnrow" style="gap:8px">
       <div class="field" style="flex:1;margin:0"><label for="fa-kcal">Calories</label><input id="fa-kcal" type="number" inputmode="numeric" value="${pf(pre.kcal)}" placeholder="kcal" oninput="updQtyTotal()"></div>
-      <div class="field" style="flex:1;margin:0"><label for="fa-p">Protein (g)</label><input id="fa-p" type="number" inputmode="numeric" value="${pf(pre.p)}" placeholder="g" oninput="updQtyTotal()"></div>
+      <div class="field" style="flex:1;margin:0"><label for="fa-p">Protein (g)</label><input id="fa-p" type="number" inputmode="decimal" enterkeyhint="next" value="${pf(pre.p)}" placeholder="g" oninput="updQtyTotal()"></div>
     </div>
     <div class="btnrow" style="gap:8px">
-      <div class="field" style="flex:1;margin:0"><label for="fa-c">Carbs (g)</label><input id="fa-c" type="number" inputmode="numeric" value="${pf(pre.c)}" placeholder="g" oninput="updQtyTotal()"></div>
-      <div class="field" style="flex:1;margin:0"><label for="fa-f">Fat (g)</label><input id="fa-f" type="number" inputmode="numeric" value="${pf(pre.f)}" placeholder="g" oninput="updQtyTotal()"></div>
+      <div class="field" style="flex:1;margin:0"><label for="fa-c">Carbs (g)</label><input id="fa-c" type="number" inputmode="decimal" enterkeyhint="next" value="${pf(pre.c)}" placeholder="g" oninput="updQtyTotal()"></div>
+      <div class="field" style="flex:1;margin:0"><label for="fa-f">Fat (g)</label><input id="fa-f" type="number" inputmode="decimal" enterkeyhint="next" value="${pf(pre.f)}" placeholder="g" oninput="updQtyTotal()"></div>
     </div>
     <div class="btnrow" style="gap:8px;align-items:flex-end">
       <div class="field" style="flex:0 0 92px;margin:0"><label for="fa-qty">Quantity</label><input id="fa-qty" type="number" inputmode="decimal" value="${(typeof pre.qty==='number'&&pre.qty>0)?_fmtQty(pre.qty):1}" min="0" step="0.5" oninput="updQtyTotal()"></div>
@@ -20531,6 +20892,7 @@ function intakeHTML(){
      prints it, so the bar reads against it and the line names only what is
      really missing. */
   if(!mt)h+=`<div class="tiny muted" style="margin-top:8px">Set a calorie target below to see ${proteinTargetG()?'carb &amp; fat':'protein, carb &amp; fat'} goals.</div>`;
+  h+=repeatMealHTML();   // v547: one tap to log yesterday's meal again
   // diary grouped by meal
   if(items.length){
     MEALS.forEach(([k,label])=>{
@@ -21005,6 +21367,28 @@ function trainEveryDay(){if(setTrainingDays([0,1,2,3,4,5,6]))toast('Training 7 d
 /* WHAT THE CHOICE ACTUALLY COSTS, on the screen where the choice is made.
    Every figure is derived: the app already knows the answer and used to make
    the athlete go and find it on another tab. */
+/* v547: THE FINISH DATE AT THE PACE YOU ACTUALLY KEEP. The note above is worked
+   out from the days the athlete PLANNED. This one counts program sessions
+   finished in the last 28 days and projects the rest at that rate — the
+   honest number, and an early warning when the plan and the habit part ways.
+   Quick sessions are training but do not move the program, so they are not
+   counted here. Nothing is shown until two sessions give it a rate. */
+function actualPace(){
+  const total=SESSIONS_PER_CYCLE*TOTAL_CYCLES;const left=Math.max(0,total-(STATE.progressPtr|0));
+  const from=new Date();from.setDate(from.getDate()-27);const fromK=localISO(from);
+  const n=Object.values(STATE.logs||{}).filter(l=>l&&l.done&&isDateISO(l.completedAt)&&l.completedAt>=fromK&&l.completedAt<=todayISO()).length;
+  if(n<2||!left)return {n,left,weeks:null,date:null};
+  const perWeek=n/4;const weeks=Math.ceil(left/perWeek);
+  const d=new Date();d.setDate(d.getDate()+Math.round(left/perWeek*7));
+  return {n,left,weeks,perWeek,date:localISO(d)};
+}
+function actualPaceHTML(){
+  try{
+    const a=actualPace();if(!a.date)return '';
+    const nice=new Date(a.date+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+    return `<div class="tiny" style="margin-top:6px" data-actualpace="${a.date}">📈 At your last 4 weeks' pace (${plural(a.n,'session')}, about ${r1(a.perWeek)} a week) you would finish around <b>${_ve(nice)}</b> — ${plural(a.left,'session')} to go.</div>`;
+  }catch(e){return '';}
+}
 function trainingDaysHTML(){
   const on=scheduledDays(), n=weeklyTarget(), rest=7-n,
         total=SESSIONS_PER_CYCLE*TOTAL_CYCLES, wks=programWeeks();
@@ -21016,6 +21400,7 @@ function trainingDaysHTML(){
       WEEKDAYS.map(([d,short,full])=>`<button class="chip ${on.indexOf(d)>=0?'on':''}"${pressed(on.indexOf(d)>=0)} aria-label="${full}" onclick="toggleTrainingDay(${d})">${short}</button>`).join('')}</div>
     <div class="tiny muted" style="margin-top:8px" data-daysnote>About <b>${plural(wks,'week')}</b> to finish all ${total} sessions at this pace.${
       rest>0?` Your ${plural(rest,'rest day')} ${rest===1?'does':'do'} not count against your streak.`:''}</div>
+    ${actualPaceHTML()}
     ${n<7?`<button class="btn sm ghost" style="width:auto;margin-top:8px" onclick="trainEveryDay()">Train every day (7)</button>`:''}
     <button class="btn sm ghost" style="width:auto;margin-top:8px" onclick="downloadTrainingCalendar()">📅 Add these days to my calendar</button>
     <div class="tiny muted" style="margin-top:6px">One repeating event on these days, at your reminder time, so your phone's calendar reminds you even when the app is closed. Change your days later? Download it again and delete the old event.</div>
@@ -21192,6 +21577,34 @@ function notifBlockedNote(){
     return '';
   }catch(e){return '';}
 }
+/* ===================== BEST STREAK (v547) =====================
+   The streak is everywhere in this app and there was no record to chase.
+   Same dates, same schedule tolerance as computeStreak() — the longest run in
+   the whole history, current run included, so the two can never disagree. */
+function trainingDates(){
+  return [...new Set([
+    ...allDoneLogs().filter(l=>l&&l.completedAt).map(l=>l.completedAt),
+    ...Object.keys(STATE.quickLog||{})
+  ])].filter(isDateISO).sort();
+}
+function bestStreak(){
+  try{
+    const d=trainingDates();if(!d.length)return 0;
+    const tol=streakGapTol();let best=1,run=1;
+    for(let i=1;i<d.length;i++){
+      const gap=(new Date(d[i])-new Date(d[i-1]))/86400000;
+      run=(gap<=tol)?run+1:1;if(run>best)best=run;
+    }
+    return Math.max(best,computeStreak());
+  }catch(e){return 0;}
+}
+function bestStreakHTML(){
+  const best=bestStreak();if(best<2)return '';
+  const cur=computeStreak();
+  const msg=cur>=best?(cur>1?' · <b style="color:var(--green)">you are on it now</b> — every session extends the record':'')
+    :(cur>0&&best-cur<=2?' · '+plural(best-cur+1,'more training day')+' to beat it':'');
+  return `<div class="tiny muted" data-best-streak="${best}" style="margin:-4px 3px 12px">🏆 Best streak <b>${best}</b>${msg}</div>`;
+}
 function computeStreak(){
   /* Quick sessions are real training days — they just don't advance the main
      program. Fold them in so a 15-minute day holds the streak. */
@@ -21202,7 +21615,10 @@ function computeStreak(){
   if(!dates.length)return 0;
   // a streak is CURRENT by definition: if the last session is more than the
   // allowed gap behind today, it's over — it used to read "5" months later
-  if((new Date(todayISO())-new Date(dates[dates.length-1]))/86400000>3)return 0;
+  /* v547: the staleness test uses the athlete's own schedule too. It was a flat
+     3 here while the counting loop below used streakGapTol(), so a Mon/Thu
+     athlete read a streak of 0 every Monday morning before training. */
+  if((new Date(todayISO())-new Date(dates[dates.length-1]))/86400000>streakGapTol())return 0;
   /* THE TOLERANCE IS THE ATHLETE'S OWN SCHEDULE, never tighter than the flat 3
      this used to be. The comment here read "allowing 1 rest day gap" beside a
      `gap<=3` — a comment claiming an invariant that was not the invariant.
@@ -21306,6 +21722,10 @@ function scrubLogRows(map){
   for(const k in map){
     if(!map[k]||typeof map[k]!=='object'){delete map[k];continue;}
     if(!map[k].ex||typeof map[k].ex!=='object')map[k].ex={};
+    /* v547: the session note is the athlete's own words, so it is repaired, never
+       interpreted: a string, control characters out, at most SESSION_NOTE_MAX,
+       and an empty one is absent. It reaches the page only through _ve(). */
+    if(map[k].note!==undefined){const s=cleanSessionNote(map[k].note);if(s)map[k].note=s;else delete map[k].note;}
     ['date','completedAt','stoppedForPain','abandonedAt'].forEach(f=>{
       if(map[k][f]!==undefined&&!isDateISO(map[k][f]))delete map[k][f];});
     /* AND THE ITEM LIST, which this very scrub is what exposed. Creating the
@@ -21590,13 +22010,18 @@ function lineChart(vals,dates,color,unit){
      nothing left to escape. This covers all three callers — the measurement
      charts pass a date dedupeMeasurements() coerced with String() but never
      validated, so `[object Ob` was reaching the axis. */
-  const xlab=(i,a)=>`<text x="${X(i).toFixed(1)}" y="${H-6}" fill="var(--dim)" font-size="9" text-anchor="${a}">${isDateISO(dates[i])?dates[i].slice(5):''}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;margin-top:10px;height:132px">
+  const xlab=(i,a)=>`<text x="${X(i).toFixed(1)}" y="${H-6}" fill="var(--muted)" font-size="9" text-anchor="${a}">${isDateISO(dates[i])?dates[i].slice(5):''}</text>`;
+  /* v547: a chart is a picture to a screen reader unless it says what it shows.
+     It had no role and no name, so it was skipped entirely. The axis text moved
+     from --dim (3.5:1 on light, under WCAG's 4.5:1) to --muted. */
+  const _d=i=>isDateISO(dates[i])?dates[i]:'';
+  const _lab=_ve(n+(n===1?' entry':' entries')+(n>1?', from '+vals[0]+u+(_d(0)?' on '+_d(0):'')+' to '+vals[n-1]+u+(_d(n-1)?' on '+_d(n-1):''):', '+vals[0]+u)+'. Low '+mn+u+', high '+mx+u+'.');
+  return `<svg role="img" aria-label="Chart: ${_lab}" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;margin-top:10px;height:132px">
     <polygon points="${area}" fill="${color}" opacity="0.10"/>
     <polyline points="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
     ${dots}
-    <text x="${padL}" y="${padT-3}" fill="var(--dim)" font-size="9">${mx}${u}</text>
-    <text x="${padL}" y="${(H-padB+3).toFixed(1)}" fill="var(--dim)" font-size="9">${mn}${u}</text>
+    <text x="${padL}" y="${padT-3}" fill="var(--muted)" font-size="9">${mx}${u}</text>
+    <text x="${padL}" y="${(H-padB+3).toFixed(1)}" fill="var(--muted)" font-size="9">${mn}${u}</text>
     ${n>1?xlab(0,'start')+xlab(n-1,'end'):xlab(0,'middle')}
   </svg>`;
 }
@@ -21791,15 +22216,16 @@ function projectionChartSVG(start,end,startK,endK,actual,wu,imp){
   const ap=actual.filter(p=>p.t>=start-mo).sort((a,b)=>a.t-b.t);
   const aline=ap.length>1?`<polyline points="${ap.map(p=>X(p.t).toFixed(1)+','+Y(p.k).toFixed(1)).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="2.5"/>`:'';
   const adots=ap.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.k).toFixed(1)}" r="3.2" fill="var(--teal)"/>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;margin-top:10px;height:140px">
+  const _pl=_ve('Projection from '+disp(startK)+wu+' now to '+disp(endK)+wu+' at the target date'+(ap.length?', with '+ap.length+' logged weigh-ins':'')+'.');
+  return `<svg role="img" aria-label="Chart: ${_pl}" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" style="display:block;margin-top:10px;height:140px">
     <path d="M${X(start).toFixed(1)},${Y(startK).toFixed(1)} L${X(end).toFixed(1)},${Y(endK).toFixed(1)}" fill="none" stroke="var(--fire)" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.9"/>
     ${mile}${aline}${adots}
     <circle cx="${X(start).toFixed(1)}" cy="${Y(startK).toFixed(1)}" r="4" fill="var(--teal)"/>
     <circle cx="${X(end).toFixed(1)}" cy="${Y(endK).toFixed(1)}" r="5" fill="var(--fire)"/>
-    <text x="${padL}" y="${(Y(startK)-8).toFixed(1)}" fill="var(--dim)" font-size="9">${disp(startK)}${wu}</text>
+    <text x="${padL}" y="${(Y(startK)-8).toFixed(1)}" fill="var(--muted)" font-size="9">${disp(startK)}${wu}</text>
     <text x="${(W-padR).toFixed(1)}" y="${(Y(endK)-8).toFixed(1)}" fill="var(--fire)" font-size="9" text-anchor="end" font-weight="700">${disp(endK)}${wu}</text>
-    <text x="${padL}" y="${H-5}" fill="var(--dim)" font-size="9">now</text>
-    <text x="${(W-padR).toFixed(1)}" y="${H-5}" fill="var(--dim)" font-size="9" text-anchor="end">target</text>
+    <text x="${padL}" y="${H-5}" fill="var(--muted)" font-size="9">now</text>
+    <text x="${(W-padR).toFixed(1)}" y="${H-5}" fill="var(--muted)" font-size="9" text-anchor="end">target</text>
   </svg>`;
 }
 function projectionHTML(){
@@ -23563,7 +23989,14 @@ function habitsRequired(){return HABITS.filter(h=>!h.optional).length;}
    otherwise one restaurant meal or one bad night's sleep zeroes it. */
 function nutStreakGrace(){return 1;}   // per rolling week, not per streak
 function nutritionStreak(){
-  const n=nut();const dates=Object.keys(n.days).sort();let streak=0;let prev=null;let grace=nutStreakGrace();let graceAt=null;
+  const n=nut();const dates=Object.keys(n.days).sort();let streak=0;
+  /* v547: PREV STARTS AT TODAY, not at null. With null the first counted day was
+     never compared with anything, so a run that ended a month ago still read as
+     a live "20-day streak" — the empty row Fuel creates for today is skipped by
+     the `continue` below before prev was ever set. Starting at today makes the
+     gap from the last logged day to now spend the grace or break, the same rule
+     every other gap in the run obeys. A today entry gives miss −1 (no effect). */
+  let prev=todayISO();let grace=nutStreakGrace();let graceAt=null;
   for(let i=dates.length-1;i>=0;i--){
     const day=n.days[dates[i]];const hb=(day&&day.habits)||{};
     /* Count only the non-optional habits, so a calorie deficit is no longer the
@@ -26344,9 +26777,29 @@ function sessionHistoryHTML(){
     const feel=l.feel==='easy'?'😎':(l.feel==='hard'?'🥵':'💪');
     const st=sessionStats(p);
     h+=`<button class="kv" style="width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--line);cursor:pointer;padding:12px 14px" onclick="openSessionDetail(${p})">
-      <span><b>${s.name}</b><div class="tiny muted">Wk ${wk} · ${_ve(l.completedAt||l.date||'')} · ${st.exDone}/${st.exTotal} moves · ${plural(st.setsDone,'set')} · ${(()=>{const mm=sessionMinutes(l,st);return (mm.measured?'':'~')+mm.min;})()} min${shortSessionTag(l)}</div></span><span style="font-size:18px">${feel}</span></button>`;
+      <span><b>${s.name}</b>${l.note?' <span title="Has a note" aria-label="has a note">📝</span>':''}<div class="tiny muted">Wk ${wk} · ${_ve(l.completedAt||l.date||'')} · ${st.exDone}/${st.exTotal} moves · ${plural(st.setsDone,'set')} · ${(()=>{const mm=sessionMinutes(l,st);return (mm.measured?'':'~')+mm.min;})()} min${shortSessionTag(l)}</div></span><span style="font-size:18px">${feel}</span></button>`;
   });
   h+=`</div>${priorNote}`;return h;
+}
+/* ===================== SESSION NOTES (v547) =====================
+   "Left knee twinge", "used the 16 kg bell" — the context an athlete wants
+   weeks later, and nothing in the app took free text. One note per logged
+   session, written from the session's own detail sheet so the finish flow is
+   untouched. It is training data, so it travels in a backup like the rest of
+   the log, and archived blocks keep it because they copy log rows whole. */
+const SESSION_NOTE_MAX=280;
+function cleanSessionNote(v){
+  if(typeof v!=='string')return '';
+  return v.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').replace(/\n{3,}/g,'\n\n').trim().slice(0,SESSION_NOTE_MAX);
+}
+function saveSessionNote(p,text){
+  const l=STATE.logs&&STATE.logs[p];if(!l){toast('That session is not in this block any more');return false;}
+  const raw=(text!==undefined)?text:(($('#sessNote')||{}).value);
+  const s=cleanSessionNote(raw);
+  if(s)l.note=s;else delete l.note;
+  save();toast(s?'Note saved':'Note cleared');
+  try{render();}catch(e){}
+  return true;
 }
 function openSessionDetail(p){
   const l=STATE.logs[p];if(!l)return;const st=sessionStats(p,true);const sess=st.sess;const wk=(sess.cycle*WEEKS_PER_CYCLE)+sess.week;
@@ -26374,6 +26827,10 @@ function openSessionDetail(p){
     <div class="section-label" style="margin-top:0">Exercises</div>
     <div class="card pad">${rows}</div>
     <div class="tiny muted" style="margin-top:8px">✅ all sets · 🟡 partial · ⚪️ not logged</div>
+    <div class="section-label">Your note</div>
+    <div class="field" style="margin:0"><label for="sessNote">Anything for next time — a twinge, the weight you used, how it felt</label>
+      <textarea id="sessNote" maxlength="${SESSION_NOTE_MAX}" rows="3" enterkeyhint="done" style="width:100%;padding:10px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line);font:inherit;font-size:14px;resize:vertical">${_ve(l.note||'')}</textarea></div>
+    <button class="btn primary" style="margin-top:8px" onclick="saveSessionNote(${p})">📝 Save note</button>
     <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Close</button>`);
 }
 function openCompare(){
@@ -26523,6 +26980,7 @@ h+=`<div class="section-label">What changes, and when</div>
   h+=DISCLAIMER();
   h+=`<div class="section-label" id="settingsAnchor" style="scroll-margin-top:70px">Settings</div><div class="card pad">
     <div style="padding:2px 0 8px"><div class="tiny muted" style="margin-bottom:8px">Accent theme</div>${themeChipsHTML()}</div>
+    <div style="padding:2px 0 8px" data-textscale><div class="tiny muted" style="margin-bottom:8px">Text size</div>${textScaleHTML()}</div>
     <div class="divider" style="margin:8px 0"></div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Sound cues</span><button class="chip ${STATE.settings.sound?'on':''}"${pressed(STATE.settings.sound)} onclick="toggleSetting('sound')">${STATE.settings.sound?'On':'Off'}</button></div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Vibration</span><button class="chip ${STATE.settings.vibrate?'on':''}"${pressed(STATE.settings.vibrate)} onclick="toggleSetting('vibrate')">${STATE.settings.vibrate?'On':'Off'}</button></div>
@@ -26555,7 +27013,7 @@ h+=`<div class="section-label">What changes, and when</div>
     <div style="padding:6px 0 2px"><div class="tiny muted" style="margin-bottom:6px">Work around an injury <span style="opacity:.7">· auto-swaps risky moves</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${JOINTS.map(([k,l])=>`<button class="chip ${((STATE.profile.limitations||[]).includes(k))?'on':''}"${pressed(((STATE.profile.limitations||[]).includes(k)))} onclick="toggleLimitation('${k}')">${l}</button>`).join('')}</div></div>
     <div style="padding:6px 0 2px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="tiny muted">AI food photo <span style="opacity:.7">· 📷 Snap → calories, via Google Gemini (free)</span></span>${STATE.settings.foodAiKey?`<button class="chip" onclick="clearFoodAiKey()">Clear key</button>`:''}</div>
-      <input type="password" aria-label="Google Gemini API key" value="" onchange="if(this.value.trim())setFoodAiKey(this.value)" placeholder="${STATE.settings.foodAiKey?'🔒 Saved · type to replace':'Google Gemini API key'}" style="width:100%;padding:10px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line)">
+      <input type="password" aria-label="Google Gemini API key" autocomplete="new-password" spellcheck="false" autocapitalize="off" value="" onchange="if(this.value.trim())setFoodAiKey(this.value)" placeholder="${STATE.settings.foodAiKey?'🔒 Saved · type to replace':'Google Gemini API key'}" style="width:100%;padding:10px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line)">
       <div class="tiny muted" style="margin-top:5px">Get a <b>free</b> key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="display:inline-block;padding:8px 0">aistudio.google.com/apikey</a> — no billing. Stays only on this phone. Estimates are approximate — always confirm.</div>
       ${STATE.settings.foodAiKey?`<button class="btn sm ghost" style="width:100%;margin-top:8px" onclick="runAIDiagnostic()">🔬 Test the AI connection</button>`:''}</div>
 `;
@@ -26577,7 +27035,7 @@ h+=`<div class="section-label">What changes, and when</div>
       ${(STATE.settings.azureKey&&!_editKey)?`<div class="row" style="justify-content:space-between;gap:8px;background:#141b26;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px">
         <span class="sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔒 Saved · ••••${_ve(String(STATE.settings.azureKey).slice(-4))}</span>
         <span style="flex:none;display:flex;gap:6px"><button class="chip" onclick="editAzureKey()">Change</button><button class="chip" style="color:var(--fire-l)" onclick="clearAzureKey()">Remove</button></span>
-      </div>`:`<input type="password" aria-label="Azure speech key" autocomplete="off" placeholder="paste your key" value="${_ve(STATE.settings.azureKey||'')}" onchange="saveAzureKey(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px;margin-bottom:8px">
+      </div>`:`<input type="password" aria-label="Azure speech key" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="paste your key" value="${_ve(STATE.settings.azureKey||'')}" onchange="saveAzureKey(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px;margin-bottom:8px">
       ${STATE.settings.azureKey?`<div class="tiny muted" style="margin:-4px 0 8px">Leave blank and tap elsewhere to keep the current key.</div>`:''}`}
       <label class="tiny muted" style="display:block;margin-bottom:3px">Region</label>
       <input type="text" autocomplete="off" placeholder="eastus" value="${_ve(STATE.settings.azureRegion||'eastus')}" onchange="setAzureRegion(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px">
@@ -26651,11 +27109,12 @@ h+=`<div class="section-label">What changes, and when</div>
   h+=`<div class="section-label">Your data</div><div class="card pad">
     <p class="sm muted" style="margin-top:0">Your progress auto-saves on this phone and works offline. For extra safety, export a backup file you can re-import anytime.</p>
     ${storageNoteHTML()}
+    ${storageUsageHTML()}
     ${dataHealthNoteHTML()}
     <button class="btn primary sm" style="width:100%;margin-bottom:8px" onclick="shareBackup()">☁ Save backup to Google Drive or another app</button>
     <div class="btnrow"><button class="btn ghost sm" style="width:100%" onclick="exportData()">⬇ Download backup</button><button class="btn ghost sm" style="width:100%" onclick="$('#importFile').click()">⬆ Import backup</button></div>
     <input type="file" id="importFile" aria-label="Choose a backup file to restore" accept="application/json,text/plain,.json,.txt" style="display:none" onchange="importData(event)">
-    ${hasPreImportSnapshot()?'<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="undoImport()">↩ Undo last import</button>':''}
+    ${hasPreImportSnapshot()?'<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="undoImport()" data-undo-import>↩ Undo last import'+(preImportAgeText()?' · snapshot from '+_ve(preImportAgeText()):'')+'</button>':''}
     ${hasCrossTabSnapshot()?'<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="undoCrossTab()">↩ Restore what this tab had</button>':''}
     ${(STATE.photos||[]).length?`<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="savePhotoFiles()">🖼️ Save my ${(STATE.photos||[]).length} progress photo${(STATE.photos||[]).length===1?'':'s'} as pictures</button>
     <p class="tiny muted" style="margin:6px 0 0">Downloads them as image files you keep — separate from the backup, so a reset cannot take them with it.</p>`:''}
@@ -26943,15 +27402,26 @@ function backupCountText(b){
   return (b.n?(' · '+plural(b.n,'photo')+' included'):'')+(b.missing>0?(' · '+plural(b.missing,'photo file')+' missing'):'');
 }
 async function exportData(){
-  // Record it on THIS device before cloning, so backupNudgeHTML() stops
-  // asking and the exported file itself carries an accurate "as of" stamp.
-  STATE._lastExport=todayISO();save();
-  const b=await buildBackup();
-  const blob=new Blob([b.json],{type:'application/json'});
-  const url=URL.createObjectURL(blob);const a=document.createElement('a');
-  a.href=url;a.download='coreforge-backup-'+todayISO()+'.json';a.click();
-  setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(e){}},5000);   // the share-card paths already defer; revoking in the same tick can kill the download
-  toast('Backup downloaded'+backupCountText(b));
+  /* Record it on THIS device before cloning, so backupNudgeHTML() stops asking
+     and the exported file itself carries an accurate "as of" stamp.
+     v547: AND PUT IT BACK IF THE BACKUP IS NEVER MADE. The stamp was written
+     with no try around buildBackup(), so a throw there silenced the 21-day
+     reminder for a file that did not exist and said nothing at all.
+     shareBackup() already stamps only on success; this one now matches. */
+  const _prevExport=STATE._lastExport;
+  try{
+    STATE._lastExport=todayISO();
+    const b=await buildBackup();
+    const blob=new Blob([b.json],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');
+    a.href=url;a.download='coreforge-backup-'+todayISO()+'.json';a.click();
+    setTimeout(()=>{try{URL.revokeObjectURL(url);}catch(e){}},5000);   // the share-card paths already defer; revoking in the same tick can kill the download
+    save();
+    toast('Backup downloaded'+backupCountText(b));
+  }catch(err){
+    if(_prevExport===undefined)delete STATE._lastExport;else STATE._lastExport=_prevExport;
+    toast('Could not make the backup');
+  }
   try{render();}catch(e){}   // the "no backup in a while" nudge clears immediately, not on the next unrelated render
 }
 /* ONE TAP TO GOOGLE DRIVE, OR ANYWHERE ELSE (v526). Everything lives on one
@@ -27029,8 +27499,18 @@ function carryDeviceCreds(old){
   }
   if(s.foodAiKey)STATE.settings.foodAiKey=s.foodAiKey;
 }
+const IMPORT_MAX_BYTES=200*1024*1024;
 function importData(e){
-  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  const f=e.target&&e.target.files&&e.target.files[0];if(!f)return;
+  /* v547: THE PICKER IS EMPTIED AT ONCE, so the same file can be chosen again.
+     After a declined confirm or "Not a CoreForge backup" nothing re-rendered,
+     the input still held the file, and picking it a second time fired no
+     change event — the button simply did nothing. The File object is already
+     in hand, so clearing the input loses nothing. */
+  try{e.target.value='';}catch(_){}
+  if(f.size>IMPORT_MAX_BYTES){toast('That file is too large to be a CoreForge backup');return;}
+  const r=new FileReader();
+  r.onerror=()=>toast('Could not read file');
   r.onload=()=>{try{
     /* _jsonSafe drops __proto__ at every level, so the merges below cannot have
        the TARGET's prototype reassigned out from under them. The rule used to be
@@ -27156,6 +27636,24 @@ function undoCrossTab(){
   }catch(e){toast('Could not restore');}
 }
 function hasPreImportSnapshot(){try{return !!localStorage.getItem(PREIMPORT_KEY);}catch(e){return false;}}
+/* v547: WHEN the snapshot is from. "Undo last import" had no date on it, so a
+   tap months later — one confirm that named no date — replaced every session
+   logged since. The snapshot is the state as it was last saved before the
+   import, so its own _savedAt is the honest date to show. Null when unknown. */
+function preImportAge(){
+  try{
+    const raw=localStorage.getItem(PREIMPORT_KEY);if(!raw)return null;
+    const m=/"_savedAt":(\d{10,})/.exec(raw);if(!m)return null;
+    const at=+m[1];if(!isFinite(at)||at<=0)return null;
+    const d=new Date(at);
+    const days=Math.max(0,Math.round((new Date(todayISO())-new Date(localISO(d)))/86400000));
+    return {date:d.toLocaleDateString(undefined,{day:'numeric',month:'short'}),days};
+  }catch(e){return null;}
+}
+function preImportAgeText(){
+  const a=preImportAge();if(!a)return '';
+  return a.date+', '+(a.days===0?'today':a.days===1?'yesterday':a.days+' days ago');
+}
 /* One step back, not a history — the same posture as the rest of this file's
    narrow safety nets (loadProgression()'s flat 1kg step, bikeLevelSuggestion()'s
    plain "aim for" hint): cheap to be right about, and an undo of an undo is not
@@ -27169,7 +27667,8 @@ function undoImport(){
      three sessions and then undid the import lost those three with nothing on
      screen having said so — the same class as "this cannot be undone" being
      false, one function over. */
-  if(!confirm('Undo the last import and restore what was here before it? Anything you have logged SINCE the import is replaced too, and this cannot be undone.'))return;
+  const _age=preImportAgeText();
+  if(!confirm('Undo the last import and restore what was here before it'+(_age?' (saved '+_age+')':'')+'? Anything you have logged SINCE the import is replaced too, and this cannot be undone.'))return;
   try{
     const p=_jsonSafe(raw);
     if(!p||typeof p!=='object')throw new Error('bad snapshot');
@@ -27230,6 +27729,118 @@ function hardReset(){
   save();applyTheme();go('today');
 }
 
+/* ===================== FULL-SCREEN OVERLAYS ARE DIALOGS (v547) =====================
+   The guided player and the interval timer cover the whole screen, but to a
+   keyboard or a screen reader they did not exist: focus stayed on the Start
+   button underneath, Tab walked the hidden app behind the overlay, and phase
+   changes (work, rest, next set) were silent unless the voice coach was on.
+   One observer handles every way the two overlays open and close — there are
+   several, and copying a fix into each is how this file's twins drift:
+   while either is open the app behind it is inert and focus moves into it;
+   when both close, the app comes back and focus returns to where it was.
+   The announcer exists ONLY while an overlay is open, so the app's one
+   permanent live region is still the toast. */
+let _ovOpener=null;
+function overlayA11ySync(){
+  const app=document.querySelector('.app');
+  const open=['player','hiit'].map(id=>document.getElementById(id)).find(x=>x&&x.classList.contains('open'));
+  if(open){
+    if(app&&!app.inert){_ovOpener=document.activeElement;app.inert=true;}
+    if(!document.getElementById('plLive')){
+      const d=document.createElement('div');d.id='plLive';d.className='sr-only';
+      d.setAttribute('aria-live','polite');d.setAttribute('aria-atomic','true');document.body.appendChild(d);
+    }
+    if(!open.contains(document.activeElement)){try{open.focus({preventScroll:true});}catch(e){}}
+    mediaSessionSync(open);
+  }else{
+    mediaSessionSync(null);
+    if(app&&app.inert){
+      app.inert=false;
+      const o=_ovOpener;_ovOpener=null;
+      if(o&&o.isConnected&&typeof o.focus==='function'){try{o.focus({preventScroll:true});}catch(e){}}
+    }
+    const l=document.getElementById('plLive');if(l)l.remove();
+  }
+}
+/* v547: MEDIA SESSION. The coach voice plays through an <audio> element, so
+   Android already showed a media notification — with no title and controls
+   that did nothing. While an overlay is open, the lock screen and earbud
+   buttons now name the move and drive the same on-screen buttons the keys do
+   (pause/resume, set done or skip rest); they are released when it closes. */
+function mediaSessionSync(ov){
+  try{
+    const ms=navigator.mediaSession;if(!ms)return;
+    const acts=['play','pause','nexttrack'];
+    if(!ov){acts.forEach(a=>{try{ms.setActionHandler(a,null);}catch(e){}});try{ms.metadata=null;}catch(e){}return;}
+    const press=list=>()=>{try{const o=['player','hiit'].map(id=>document.getElementById(id)).find(x=>x&&x.classList.contains('open'));_kbPress(o,list);}catch(e){}};
+    try{ms.setActionHandler('play',press(['playerToggle','hiitToggle']));}catch(e){}
+    try{ms.setActionHandler('pause',press(['playerToggle','hiitToggle']));}catch(e){}
+    try{ms.setActionHandler('nexttrack',press(['playerSetDone','playerSkipRest','hiitSkip']));}catch(e){}
+  }catch(e){}
+}
+function mediaSessionTitle(title,sub){
+  try{
+    if(!navigator.mediaSession||typeof MediaMetadata!=='function')return;
+    navigator.mediaSession.metadata=new MediaMetadata({title:String(title||'CoreForge'),artist:String(sub||''),album:'CoreForge',
+      artwork:[{src:'icon-192-v2.png',sizes:'192x192',type:'image/png'},{src:'icon-512-v2.png',sizes:'512x512',type:'image/png'}]});
+  }catch(e){}
+}
+function plAnnounce(text){
+  const l=document.getElementById('plLive');if(!l||!text)return;
+  /* Cleared first and re-filled a beat later, so the same words twice in a
+     row (Set 2 of 3, Set 2 of 3 after a skip) are still read. */
+  l.textContent='';setTimeout(()=>{try{l.textContent=String(text);}catch(e){}},40);
+}
+try{
+  const mo=new MutationObserver(()=>{try{overlayA11ySync();}catch(e){}});
+  ['player','hiit'].forEach(id=>{const el=document.getElementById(id);if(el)mo.observe(el,{attributes:true,attributeFilter:['class']});});
+}catch(e){}
+
+/* ===================== KEYBOARD AND REMOTE CONTROL (v547) =====================
+   There was no key handling anywhere. A sheet closed only by a scrim tap or
+   Back, and the player could only be driven by touching the glass — from the
+   floor, mid-plank. Now:
+     Escape            closes an open sheet
+     Space / K         pause or resume the player or the interval timer
+     → / PageDown / N  "Set done" during a set, "Skip ▶" during rest
+                       (a Bluetooth page-turner sends these)
+     +                 15 more seconds of rest
+   Each key PRESSES THE BUTTON THAT IS ON SCREEN, so every rule behind the
+   buttons still holds: no skip on a grinder, no set-done during rest, and
+   Escape never quits a session (that would lose it with no confirmation).
+   Keys typed into a field, or with a modifier held, are left alone. */
+function _kbIsField(t){
+  if(!t||!t.closest)return false;
+  return !!t.closest('input,textarea,select,[contenteditable="true"]');
+}
+function _kbPress(root,prefixes){
+  if(!root)return false;
+  for(const p of prefixes){
+    const b=root.querySelector('button[onclick^="'+p+'("]');
+    if(b&&!b.disabled&&b.getClientRects().length){b.click();return true;}
+  }
+  return false;
+}
+function handleAppKey(ev){
+  try{
+    if(!ev||ev.defaultPrevented||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    const k=ev.key;
+    const scrimOpen=$('#scrim')&&$('#scrim').classList.contains('open');
+    if(k==='Escape'&&scrimOpen){ev.preventDefault();closeSheet();return;}
+    if(_kbIsField(ev.target)||ev.repeat)return;
+    const pl=$('#player'),hi=$('#hiit');
+    const ov=(pl&&pl.classList.contains('open'))?pl:((hi&&hi.classList.contains('open'))?hi:null);
+    if(!ov||scrimOpen)return;
+    const onBtn=ev.target&&ev.target.closest&&ev.target.closest('button');
+    let did=false;
+    if((k===' '||k==='Spacebar'||k==='k'||k==='K')&&!onBtn)did=_kbPress(ov,['playerToggle','hiitToggle']);
+    else if(k==='ArrowRight'||k==='PageDown'||k==='n'||k==='N')did=_kbPress(ov,['playerSetDone','playerSkipRest','hiitSkip']);
+    else if(k==='+'||k==='=')did=_kbPress(ov,['playerAddRest']);
+    if(did)ev.preventDefault();
+  }catch(e){}
+}
+document.addEventListener('keydown',handleAppKey);
+
 /* ============================ INSTALL PROMPT ============================ */
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;showInstallHint();});
@@ -27237,13 +27848,28 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
    install affordance — so we owe the athlete a replacement. This used to be an
    empty stub, leaving no way to install at all beyond a buried browser menu,
    which undercuts the reminders and offline story the app depends on. */
+/* v547: THE BANNER SURVIVES A RE-RENDER AND "NOT NOW" IS REMEMBERED.
+   renderToday() replaces #v-today's markup, so the banner vanished on the
+   first tab switch and only came back on the next launch — where a "Not now"
+   that was never stored brought it back every single time. renderToday() now
+   re-offers it, a "Not now" holds it off for 14 days on this device, and a
+   finished install (appinstalled) retires it. Device-only: a tap on one phone
+   says nothing about another, so it is not part of STATE or a backup. */
+const INSTALL_NOT_NOW_KEY=STORE_KEY+'.installNotNow';
+const INSTALL_QUIET_DAYS=14;
+function installQuiet(){
+  try{const at=+localStorage.getItem(INSTALL_NOT_NOW_KEY);
+    return isFinite(at)&&at>0&&(Date.now()-at)<INSTALL_QUIET_DAYS*86400000;}catch(e){return false;}
+}
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;dismissInstall();});
 function showInstallHint(){
   if(document.getElementById('installBanner'))return;
+  if(installQuiet())return;
   const host=$('#v-today');if(!host||!deferredPrompt)return;
   const d=document.createElement('div');
   d.id='installBanner';d.className='note fire';d.style.margin='0 0 12px';
   d.innerHTML=`<b>📲 Install CoreForge</b><div class="tiny muted" style="margin:4px 0 8px">Add it to your home screen — full screen, works offline, and reminders fire reliably.</div>
-    <div class="btnrow"><button class="btn primary sm" onclick="doInstall()">Install</button><button class="btn ghost sm" onclick="dismissInstall()">Not now</button></div>`;
+    <div class="btnrow"><button class="btn primary sm" onclick="doInstall()">Install</button><button class="btn ghost sm" onclick="dismissInstall(true)">Not now</button></div>`;
   host.insertBefore(d,host.firstChild);
 }
 function doInstall(){
@@ -27252,7 +27878,10 @@ function doInstall(){
   try{p.prompt();}catch(e){}
   dismissInstall();
 }
-function dismissInstall(){const d=document.getElementById('installBanner');if(d)d.remove();}
+function dismissInstall(remember){
+  if(remember){try{localStorage.setItem(INSTALL_NOT_NOW_KEY,String(Date.now()));}catch(e){}}
+  const d=document.getElementById('installBanner');if(d)d.remove();
+}
 
 /* ============================ BOOT ============================ */
 /* Normalize a freshly-loaded (or freshly-imported) STATE: fill defaults for
@@ -28631,6 +29260,11 @@ function normalizeState(){
   if(!STATE.profile._mintTheme){if(!STATE.settings.theme||STATE.settings.theme==='ember')STATE.settings.theme=THEME_DEFAULT;STATE.profile._mintTheme=true;}
   if(!themeName(STATE.settings.theme))STATE.settings.theme=THEME_DEFAULT;
   applyTheme(STATE.settings.theme);   // accent theme
+  /* v547: text size. ABSENT means Standard — a field that means "the athlete
+     chose this" has no default value (the voicePitch lesson). Anything that is
+     not one of the two larger steps is junk and goes. */
+  if(STATE.settings.textScale!==undefined&&!TEXT_SCALES.some(s=>s.v===STATE.settings.textScale&&s.v!==1))delete STATE.settings.textScale;
+  applyTextScale();
 }
 /* 148 exercises x 17 fields is well past the point where reading the diff
    catches everything, and this file has been edited by regex more than once —

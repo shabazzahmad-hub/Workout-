@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 26 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 27 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23582,7 +23582,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 26 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 27 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24473,3 +24473,45 @@ open sheet on a foreign write showed a badge that v433's floor expected to stay
 queued. The floor's rule was "an ordinary foreign write does not drop the
 badge", and shown is not dropped, so the check was re-aimed rather than the
 fix narrowed.
+
+## One review, five lenses, twenty-nine changes (v547)
+
+A council review (UX and accessibility, correctness, performance, mobile
+platform, product) of the whole app, with every finding checked against the
+code before it was kept. Suite 27 covers all of it.
+
+**Fixes.** The Fuel streak never went stale (`prev` started at null, so the
+gap from the last logged day to today was never measured). The training
+streak's "still current" test was a flat 3 while its counting loop used
+`streakGapTol()`. Personal records were stamped from the PRESCRIPTION by
+`markSetFromTimer()` and `toggleEx()`; every path now records through
+`recordPRFromActual()`, the player defers until it has counted, and an untick
+takes back the record its tick added (`recordPR()` is gone). `exportData()`
+stamped `_lastExport` before the backup existed. The import picker kept its
+file, so the same file could not be picked twice. The lift log took reps of
+9999 and silently dropped an effort score of 7. `#v-ref` sat outside `<main>`.
+The player and HIIT overlays were not dialogs: `overlayA11ySync()` (one
+MutationObserver, plus direct calls at the open/close sites) makes `.app`
+inert, moves focus in and back, and mounts `#plLive` only while open — the
+toast stays the one PERMANENT live region, which suite 23 pins. Unlinked
+`.field` labels name their control through `linkFieldLabels()`. Charts carry
+`role="img"` and a name; axis text moved off `--dim`. `scrollBeh()` carries
+reduced motion into script. Android keyboards, the install banner (re-offered
+after a render, "Not now" held 14 days in a device-only key), the dated
+"Undo last import", the ring's poster, and felt cues at the end of rest.
+
+**Additions.** Repeat yesterday's meal (undo by row identity), the lift board
+(Epley, 1-12 reps only), session notes (`logs[p].note`, repaired in
+`scrubLogRows()`), best streak, "Your record" on a move, keys and Bluetooth
+page-turners (each key presses the ON-SCREEN button, so every rule behind the
+buttons holds; Escape never quits a session), readiness trend, finish date at
+the actual pace, the week on paper (`@media print`), share the grocery list,
+Media Session, text size (`settings.textScale`, absent means Standard), and a
+storage readout.
+
+**Not done in this round, and why.** The sandbox this round ran in had no
+browser, so the suites ran in CI only and nothing was mutation-tested. Media
+that survives a version change (each release re-downloads ~18 MB of artwork
+because the cache name moves), video Range requests, photo thumbnails and a
+landscape player were found and deliberately left for a round that can
+measure them on a device.
