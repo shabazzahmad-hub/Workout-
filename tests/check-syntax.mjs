@@ -187,3 +187,25 @@ console.log('✓ external calls carry their timeouts, budget, retry classifier a
   if (G.length) { console.error(`✗ ${G.length} CI split problem(s)`); G.forEach(o => console.error('  ' + o)); process.exit(1); }
   console.log(`✓ every one of ${suites.length} suites runs in exactly one of ${per[0]} CI groups`);
 }
+
+/* ---- the media hash map matches the files (v549) ---------------------------
+   The media cache keeps its name across versions, and MEDIA_REV is the only
+   thing that tells a phone a picture changed. A photo replaced without the
+   map being regenerated would never reach anyone who already has the old one
+   — so a stale map fails the build, with the command that fixes it. */
+{
+  const { expectedMap, readMap } = await import('../tools/media-rev.mjs');
+  const want = expectedMap(sw), have = readMap(sw);
+  const bad = [];
+  if (!have) bad.push('sw.js has no MEDIA_REV map');
+  else {
+    for (const k of Object.keys(want)) if (have[k] !== want[k]) bad.push(k + (have[k] ? ' changed' : ' is missing'));
+    for (const k of Object.keys(have)) if (!(k in want)) bad.push(k + ' is listed but is in no tier');
+  }
+  if (bad.length) {
+    console.error(`✗ MEDIA_REV in sw.js is stale (${bad.length}): ${bad.slice(0, 6).join('; ')}`);
+    console.error('  Run: node tools/media-rev.mjs');
+    process.exit(1);
+  }
+  console.log(`✓ MEDIA_REV lists the content hash of every image, video and font in the tiers (${Object.keys(want).length})`);
+}
