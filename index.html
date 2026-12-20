@@ -21446,7 +21446,7 @@ function measuredSets(st,item){
     const ok=v=>typeof v==='number'&&isFinite(v)&&v>=0;
     const sets=(typeof item.sets==='number'&&item.sets>0)?item.sets:ITEM_SETS_MAX;
     if(Array.isArray(st.counts)){const c=st.counts.slice(0,sets).filter(ok);if(c.length)return c;}
-    if(st.typed===1&&ok(st.actual)){const n=setsDoneFor(st,item);return n>0?Array(n).fill(st.actual):[];}
+    if(ok(st.actual)){const n=setsDoneFor(st,item);return n>0?Array(n).fill(st.actual):[];}
     return [];
   }catch(e){return [];}
 }
