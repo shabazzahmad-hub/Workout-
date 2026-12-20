@@ -617,7 +617,7 @@ async function topUp(force) {
     const saveData = !!(self.navigator && self.navigator.connection && self.navigator.connection.saveData);
     /* The old version's pictures move across first, and that costs no
        download, so it runs even under data-saver. */
-    try { await drainLegacy(); await pruneMedia(); } catch (e) { console.warn('[sw] media drain stopped: ' + e); }
+    try { await pruneMedia(); } catch (e) { console.warn('[sw] media drain stopped: ' + e); }
     if (saveData && !force) {
       await tellClients({ type: 'cf-precache', phase: 'skipped-savedata' });
       return;
