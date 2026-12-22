@@ -24638,3 +24638,16 @@ said which file supplies what. Try that before writing off a press.
   Next time put the figure in the middle square of the motion guide and
   `crop=720:720:280:0` removes it.
 - The clip belongs to `pushup` alone. Suite 01 pins that no variation borrows it.
+
+## The Dead Bug gets a clip, and the generator's mark is gone (v552)
+
+Same recipe as the push-up: the app's photo for the man, a 16:9 render of our
+own 3D figure for the motion, words for the mechanics. This time the figure sat
+in the middle square of the motion guide, so `crop=720:720:280:0` removed the
+sparkle and no backdrop had to be extended.
+
+- `ex-deadbug.mp4` is 640x640, 24 fps, silent, one rep on each side in under
+  seven seconds. The last six frames dissolve into the first.
+- The camera was pulled back so the hand past his head stays inside the
+  player's ROUND window. Check the corners of the circle, not of the square.
+- The clip belongs to `deadbug` alone. Suite 01 pins it.

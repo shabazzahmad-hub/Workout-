@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v551';
+const CACHE = 'coreforge-v552';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -158,7 +158,7 @@ const EXTRA = [
   './ex-halfburpee.mp4','./ex-jumpingjack.mp4','./ex-jumpsquat.mp4','./ex-kbhalo.mp4',
   './ex-kbheli.mp4','./ex-kbtgu.mp4','./ex-nordic.mp4','./ex-pistol.mp4',
   './ex-superpushup.mp4','./ex-kbswing.mp4','./ex-sbaglift.mp4','./ex-rushes.mp4',
-  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./wu-march.mp4'
+  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./wu-march.mp4'
 ];
 
 /* The union, and still the single source of truth for "what ships offline". */
@@ -247,6 +247,7 @@ const MEDIA_REV = {
   "ex-dbthruster.jpg":"fdaf5aca0331",
   "ex-dbtwist.jpg":"294a693c62c7",
   "ex-deadbug.jpg":"063385c8863c",
+  "ex-deadbug.mp4":"a43109fa49cd",
   "ex-deadhang.jpg":"2340d387d9cc",
   "ex-declinepushup.jpg":"6e0aef5eb646",
   "ex-diamondpushup.jpg":"eb9844ea64df",
