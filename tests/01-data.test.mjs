@@ -1484,6 +1484,24 @@ export default async function run() {
       /<img src="ex-diamondpushup\.jpg"/.test(r.sibling), r.sibling);
   }
 
+  /* ---- the Dead Bug ships its clip (v552) ---------------------------------
+     One slow rep on each side, opposite arm and leg. The library's other core
+     moves have their own form, so the clip belongs to `deadbug` alone. */
+  {
+    const r = await page.evaluate(() => ({
+      vid: EX.deadbug.vid, img: EX.deadbug.img,
+      html: plRingMediaHTML(EX.deadbug),
+      users: Object.keys(EX).filter(k => EX[k].vid === 'ex-deadbug.mp4'),
+      sibling: plRingMediaHTML(EX.hollow),
+    }));
+    t.eq('the dead bug ships a video', r.vid, 'ex-deadbug.mp4');
+    t.ok('the player emits it, with the photo as its poster',
+      /<video[^>]*src="ex-deadbug\.mp4"/.test(r.html) && /poster="ex-deadbug\.jpg"/.test(r.html), r.html);
+    t.eq('and no other movement borrows it', r.users, ['deadbug']);
+    t.ok('FLOOR: the hollow hold does not show the dead bug clip',
+      r.sibling.length > 0 && !/ex-deadbug/.test(r.sibling), r.sibling);
+  }
+
   /* ---- the 8-count push-up ---------------------------------------------
      Searched by MOVEMENT, not by name. The library had squatthrust, burpee,
      burpeetuck and plankjack — every beat of the drill separately, and the
