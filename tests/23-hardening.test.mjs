@@ -2033,7 +2033,7 @@ export default async function () {
      do. Each has its floor beside it, because "say it everywhere" and "say it
      nowhere" both satisfy half the block. */
   {
-    const G = /hard part|Burning muscles|Shaking here|honest part|Fatigue now|last third|does not get easier/;
+    const G = /This is the hard part|Burning muscles|Shaking here|honest part|Fatigue now|last third|does not get easier/;
     const g = await page.evaluate(async (Gsrc) => {
       const G = new RegExp(Gsrc);
       const o = {};
@@ -2581,7 +2581,7 @@ export default async function () {
       /* THE HARD PART, NAMED, AT THIS ATHLETE'S OWN POINT. A constant would
          give the same answer to a 60-second plank and a 150-second one, so
          the check drives TWO bests and requires two different seconds. */
-      const G = /hard part|Burning muscles|Shaking here|honest part|Fatigue now|last third|does not get easier/;
+      const G = /This is the hard part|Burning muscles|Shaking here|honest part|Fatigue now|last third|does not get easier/;
       /* DRIVE THE REAL TICK, not a copy of it. htTick() is a closure local
          driven by the interval, so the only way in is to park the clock one
          second before the point and let ONE genuine tick cross it — the same
@@ -2773,7 +2773,11 @@ export default async function () {
     const g2 = await page.evaluate(async () => {
       const o = {};
       const flush = () => new Promise(r => setTimeout(r, 20));
-      const G = /hard part|Burning muscles|Shaking here|honest part|Fatigue now|last third|does not get easier/;
+      /* THE WHOLE PHRASE, not "hard part". One coach's ordinary cue is "Breach
+         the hard part. Push", spoken as a station STARTS, and coaches rotate at
+         random — so the short word counted a start cue as a second grind line
+         about once in fifty runs (CI on v551: 240 and 300). */
+      const G = /This is the hard part|Burning muscles|Shaking here|honest part|Fatigue now|last third|does not get easier/;
       /* WHAT AN EARLIER BLOCK LEFT TICKING IS NOT A CONTRACT. Every timed
          surface speaks its own hard-part line, from its own real interval, and
          this block counts those lines by their words. Measured: an earlier

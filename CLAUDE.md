@@ -24619,3 +24619,22 @@ read "Get N sessions in this week" under the heading "Next week's focus". It now
 reads "Aim for N sessions next week", and suite 29 checks that no focus line
 says "this week". No other change; the media cache (coreforge-media-1) is not
 renamed, so this update is the first live test that the pack is kept.
+
+## The push-up finally has a clip, because the model was shown the motion (v551)
+
+Every earlier attempt at a movement with a press in it failed: described in
+words, the elbows never bent. This one came right on the first try because
+Gemini was given two files beside the prompt — `ex-pushup.jpg` for the man, and
+a 16:9 render of our own 3D figure doing the rep as the MOTION. The words only
+said which file supplies what. Try that before writing off a press.
+
+- `ex-pushup.mp4` is 640x640, 24 fps, silent, two reps. The generation is
+  1280x720 and the athlete spans its whole width, so a square crop would cut
+  him: the backdrop is extended above and below instead. He sits a little above
+  the middle because the player shows clips in a ROUND window, and lower down
+  the circle clips his face at the bottom of the rep.
+- The last eight frames dissolve into the first, so the loop has no jump.
+- The generator's sparkle is still on the mat; it could not be cropped here.
+  Next time put the figure in the middle square of the motion guide and
+  `crop=720:720:280:0` removes it.
+- The clip belongs to `pushup` alone. Suite 01 pins that no variation borrows it.
