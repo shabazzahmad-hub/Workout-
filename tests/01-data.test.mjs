@@ -1465,6 +1465,25 @@ export default async function run() {
     t.ok('guard: a sibling movement still has real steps', r.squatThrustUntouched, r);
   }
 
+  /* ---- the standard Push-Up ships its clip (v551) -------------------------
+     The clip shows ONE movement: hands just wider than the shoulders, two full
+     reps. A diamond, archer or incline push-up borrowing it would show the
+     athlete the wrong form, so the clip belongs to `pushup` alone. */
+  {
+    const r = await page.evaluate(() => ({
+      vid: EX.pushup.vid, img: EX.pushup.img,
+      html: plRingMediaHTML(EX.pushup),
+      users: Object.keys(EX).filter(k => EX[k].vid === 'ex-pushup.mp4'),
+      sibling: plRingMediaHTML(EX.diamondpushup),
+    }));
+    t.eq('the push-up ships a video', r.vid, 'ex-pushup.mp4');
+    t.ok('the player emits it, with the photo as its poster',
+      /<video[^>]*src="ex-pushup\.mp4"/.test(r.html) && /poster="ex-pushup\.jpg"/.test(r.html), r.html);
+    t.eq('and no other movement borrows it', r.users, ['pushup']);
+    t.ok('FLOOR: the diamond push-up still shows its own photo',
+      /<img src="ex-diamondpushup\.jpg"/.test(r.sibling), r.sibling);
+  }
+
   /* ---- the 8-count push-up ---------------------------------------------
      Searched by MOVEMENT, not by name. The library had squatthrust, burpee,
      burpeetuck and plankjack — every beat of the drill separately, and the
