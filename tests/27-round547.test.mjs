@@ -300,7 +300,7 @@ export default async function run() {
     /id="fs-q" type="search" enterkeyhint="search" aria-label="Search foods"/.test(SRC));
   {
     const pw = SRC.match(/<input type="password"[^>]*>/g) || [];
-    t.ok('guard: the two key fields were found', pw.length >= 2, pw.length);
+    t.ok('guard: the key field was found', pw.length >= 1, pw.length);
     t.ok('no key field invites the password manager', pw.every(x => /autocomplete="new-password"/.test(x)), pw);
   }
 

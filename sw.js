@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v559';
+const CACHE = 'coreforge-v560';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -524,6 +524,39 @@ async function pruneMedia() {
   }
 }
 
+/* ---- Recorded coach voices (v560) ------------------------------------------
+   One small file per coach per exercise, a hundred-odd megabytes all told, so
+   none of it is in the offline pack: a file is fetched the first time a workout
+   needs it and kept from then on. Like the pictures they live outside the
+   version's own cache, so an update does not download them again. They need no
+   hash list, because a recording that changes gets a new numbered folder; the
+   page's VOICE_DIR and this one must name the same folder. */
+const VOICE = 'coreforge-voice-1';
+const VOICE_DIR = 'voice/1/';
+const VOICE_KEEP = 900;   // files; the oldest go first
+async function serveVoice(req) {
+  let c = null;
+  try { c = await caches.open(VOICE); const hit = await c.match(req); if (hit) return hit; } catch (e) {}
+  const res = await fetch(req);
+  if (c && res.status === 200) {
+    const copy = res.clone();
+    try {
+      await c.put(req, copy);
+      const keys = await c.keys();
+      for (let i = 0; i < keys.length - VOICE_KEEP; i++) await c.delete(keys[i]);
+    } catch (e) {}   // a full phone still hears the line, it just is not kept
+  }
+  return res;
+}
+/* Recordings from a folder this version no longer reads. */
+async function pruneVoice() {
+  try {
+    if (!await caches.has(VOICE)) return;
+    const at = new URL(VOICE_DIR, self.registration.scope).pathname, c = await caches.open(VOICE);
+    for (const r of await c.keys()) if (!new URL(r.url).pathname.startsWith(at)) await c.delete(r);
+  } catch (e) {}
+}
+
 /* ---- Range requests --------------------------------------------------------
    A video element asks for byte ranges, and iOS Safari asks for the first two
    bytes before anything else. Handing it the whole cached file as a 200 is
@@ -696,6 +729,7 @@ self.addEventListener('activate', e => {
       const reqs = await (await caches.open(k)).keys();
       if (!reqs.some(r => isMediaName(new URL(r.url).pathname.split('/').pop()))) await caches.delete(k);
     }));
+    await pruneVoice();
     await self.clients.claim();
     /* NOT started here. Activation must finish promptly — the page waits on it
        — and a top-up detached from activate is unpinned and gets terminated
@@ -816,6 +850,7 @@ self.addEventListener('fetch', e => {
   const isOurShell = url.pathname === SCOPE || url.pathname === SCOPE + 'index.html';
   const inOurDir = inScopeDir(url.pathname, SCOPE);
   const isNav = req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
+  if (!isNav && url.pathname.startsWith(SCOPE + VOICE_DIR)) { e.respondWith(serveVoice(req)); return; }
   if (isNav && !isOurShell) return;
   if (!isNav && !inOurDir) return;
 

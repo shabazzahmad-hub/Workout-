@@ -1,7 +1,8 @@
 # CoreForge — Full-Body Workout
 ## Install it as a real app on your phone
 
-CoreForge is a home calisthenics and core program that runs fully offline. Day one
+CoreForge is a home calisthenics and core program that runs offline once it is
+installed. The coaches' recordings load as a workout needs them and then stay. Day one
 runs a baseline assessment, then every session is built from your own numbers and
 saved on the phone as you go.
 
@@ -13,6 +14,7 @@ The app is one folder of static files, all at the root of this repository:
 - `icon-192-v2.png`, `icon-512-v2.png`, `icon-192-maskable.png`, `icon-512-maskable.png`, `icon-180-apple.png` — home-screen icons
 - `archivo.woff2` — the app font
 - `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` and `*.mp4` — exercise reference photos and clips
+- `voice/` — the 44 coaches' recordings, each in a voice of its own (suite 37)
 - `privacy.html`, `terms.html` — the legal pages the setup screen links to
 
 ## Where it lives

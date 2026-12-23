@@ -141,8 +141,8 @@ export default async function () {
   }
 
   /* ---------- 5. hardReset() left a complete, un-stripped copy behind ----
-     The pre-import snapshot is not a backup file — exportData() strips both API
-     keys, this does not. Leaving it made "This cannot be undone" false, and the
+     The pre-import snapshot is not a backup file — exportData() strips the API
+     key, this does not. Leaving it made "This cannot be undone" false, and the
      Undo button was still offered on the freshly-erased app.
 
      The check reads the raw localStorage key rather than calling
@@ -152,7 +152,6 @@ export default async function () {
     const r = await page.evaluate(() => {
       const kc = window.confirm; window.confirm = () => true;
       const keep = JSON.stringify(STATE);
-      STATE.settings.azureKey = 'AZURE-SECRET-123';
       STATE.settings.foodAiKey = 'GEMINI-SECRET-456';
       STATE.profile.name = 'Real Athlete';
       localStorage.setItem(PREIMPORT_KEY, JSON.stringify(STATE));
@@ -162,20 +161,20 @@ export default async function () {
       window.confirm = kc;
       STATE = JSON.parse(keep); normalizeState(); save();
       return {
-        snapshotHadKeys: before.indexOf('AZURE-SECRET-123') >= 0 && before.indexOf('GEMINI-SECRET-456') >= 0,
+        snapshotHadKeys: before.indexOf('GEMINI-SECRET-456') >= 0,
         survived: after != null,
         // hasPreImportSnapshot() drives the Undo button; it must agree with the bytes.
         stillOffered: hasPreImportSnapshot(),
       };
     });
-    // Guard: the snapshot really did carry both plaintext keys before the reset.
-    t.ok('guard: the snapshot carried both API keys', r.snapshotHadKeys, r);
+    // Guard: the snapshot really did carry the plaintext key before the reset.
+    t.ok('guard: the snapshot carried the API key', r.snapshotHadKeys, r);
     t.ok('hardReset erases the pre-import snapshot too', !r.survived, r);
     t.ok('the Undo button is not offered on a freshly-erased app', !r.stillOffered, r);
   }
 
   /* ---------- 5b. hardReset() must still ERASE athlete data, and now must NOT
-     erase the two API keys — a deliberate change, requested directly, from the
+     erase the API key — a deliberate change, requested directly, from the
      original "erase ALL data" posture. The key was typed once into this device
      and never leaves it either way (exportData() already strips it from a
      backup file), so re-typing it after wiping a season of training is real
@@ -188,11 +187,6 @@ export default async function () {
   {
     const r = await page.evaluate(() => {
       const kc = window.confirm; window.confirm = () => true;
-      STATE.settings.azureKey = 'AZURE-SECRET-789';
-      // deliberately NOT DEFAULT_STATE()'s own default ('eastus') — a region
-      // that happens to already match the default cannot distinguish a real
-      // carry-forward from the carry-forward being silently skipped
-      STATE.settings.azureRegion = 'westeurope';
       STATE.settings.foodAiKey = 'GEMINI-SECRET-321';
       STATE.profile.name = 'Real Athlete';
       STATE.baseline = { date: '2026-01-01', score: 80, level: 'Advanced', maxes: { plank: 90 } };
@@ -202,15 +196,12 @@ export default async function () {
       hardReset();
       window.confirm = kc;
       return {
-        azureKey: STATE.settings.azureKey, azureRegion: STATE.settings.azureRegion,
         foodAiKey: STATE.settings.foodAiKey,
         profileName: STATE.profile.name, baseline: STATE.baseline,
         logCount: Object.keys(STATE.logs || {}).length,
         diet: STATE.nutrition.diet,
       };
     });
-    t.eq('the Azure key survives a reset', r.azureKey, 'AZURE-SECRET-789', r);
-    t.eq('its region survives alongside it', r.azureRegion, 'westeurope', r);
     t.eq('the Gemini key survives a reset', r.foodAiKey, 'GEMINI-SECRET-321', r);
     // and everything else really is wiped — the keys are the ONE exception
     t.ok('the profile name is erased', r.profileName !== 'Real Athlete', r);
@@ -218,27 +209,6 @@ export default async function () {
     t.eq('the training log is erased', r.logCount, 0, r);
     t.eq('the diet preference is reset to its default', r.diet, 'omnivore', r);
     // re-seed for the blocks that follow — ATHLETE overwrites STATE.onboarded itself
-    await seedAthlete(page);
-  }
-
-  /* ---------- 5c. a region carried across is normalised on the way back in --
-     Keeping the key but losing (or mangling) its region reintroduces the exact
-     "opaque WebSocket failure naming nothing" defect fixed once already (v272)
-     — a stored "east us" with the portal's own space in it must not survive a
-     reset unrepaired, since normalizeState() runs BEFORE the carried region is
-     written back and would never see it. */
-  {
-    const r = await page.evaluate(() => {
-      const kc = window.confirm; window.confirm = () => true;
-      STATE.settings.azureKey = 'AZURE-SECRET-999';
-      STATE.settings.azureRegion = 'East US';   // the portal's own spelling, unnormalised
-      save();
-      hardReset();
-      window.confirm = kc;
-      return { region: STATE.settings.azureRegion };
-    });
-    t.eq('a region carried across a reset is normalised, not just copied', r.region, 'eastus', r);
-    await page.evaluate(() => { STATE.onboarded = false; });
     await seedAthlete(page);
   }
 
@@ -257,28 +227,25 @@ export default async function () {
     });
     t.ok('the confirm text no longer promises ALL data is erased',
       !/erase all your data/i.test(r.src), r.src.slice(0, 200));
-    t.ok('and says the keys are kept', /api keys stay/i.test(r.src), r.src.slice(0, 200));
+    t.ok('and says the keys are kept', /api key stays/i.test(r.src), r.src.slice(0, 200));
   }
 
   /* ---------- 5e. restoring a backup must not erase the device's keys ------
      The mirror of 5b, and the reason carryDeviceCreds() exists as ONE function
      rather than as two copies of the same three lines.
 
-     exportData() strips both keys, so a backup file holds no opinion about
-     them — and importData() merged the file's settings over DEFAULT_STATE(),
+     exportData() strips the key, so a backup file holds no opinion about
+     it — and importData() merged the file's settings over DEFAULT_STATE(),
      whose blanks then won. Measured before the fix: a device with a Gemini key
      restoring its OWN backup went foodAIReady() true to false, the AI food
      import silently stopped working, and the only thing on screen was "Backup
      restored". The app was protecting the key against the MORE destructive
      action and erasing it on the LESS destructive one.
 
-     Four floors, because "keep the keys" is satisfiable in several wrong ways:
-     the backup must STILL carry neither key (putting them in the file would
-     pass every survives-a-restore assertion and is the one thing this app
-     promises never to do); the restore must still genuinely replace athlete
-     data (a fix that kept everything passes too); and a device with NO key of
-     its own must take the FILE's region, or a new phone loses the region it
-     was exported with. */
+     Two floors, because "keep the key" is satisfiable in wrong ways: the backup
+     must STILL not carry it (putting it in the file would pass every
+     survives-a-restore assertion and is the one thing this app promises never to
+     do), and the restore must still genuinely replace athlete data. */
   {
     const r = await page.evaluate(async () => {
       const grab = async () => {
@@ -300,48 +267,34 @@ export default async function () {
         window.confirm = kc;
       };
       const o = {};
-      // A backup taken with one region, on a device that has since been pointed
-      // at another — so "the device's region wins" cannot pass by coincidence.
       STATE.profile.name = 'BACKUP-ME';
-      STATE.settings.azureKey = 'AZ-DEVICE'; STATE.settings.azureRegion = 'westeurope';
       STATE.settings.foodAiKey = 'GEMINI-DEVICE';
       STATE.nutrition.diet = 'vegan'; STATE.prs = { pushup: 41 };
       save();
       const text = await grab();
-      o.fileHasAzure = text.includes('AZ-DEVICE');
       o.fileHasGemini = text.includes('GEMINI-DEVICE');
-      o.fileRegion = JSON.parse(text).settings.azureRegion;
 
-      // the device moves on: different athlete data, a different region
+      // the device moves on: different athlete data
       STATE.profile.name = 'MOVED-ON'; STATE.nutrition.diet = 'omnivore';
-      STATE.prs = {}; STATE.settings.azureRegion = 'canadacentral';
+      STATE.prs = {};
       save();
       await restore(text, 'BACKUP-ME');
       o.readyAfter = foodAIReady();
-      o.azureAfter = STATE.settings.azureKey;
       o.geminiAfter = STATE.settings.foodAiKey;
-      o.regionAfter = STATE.settings.azureRegion;
       o.dietAfter = STATE.nutrition.diet;          // floor: athlete data really was replaced
       o.prAfter = (STATE.prs || {}).pushup;
 
       // and the same file onto a device carrying no key at all
-      STATE.settings.azureKey = ''; STATE.settings.foodAiKey = '';
-      STATE.settings.azureRegion = 'eastus'; STATE.profile.name = 'BLANK-DEVICE';
+      STATE.settings.foodAiKey = ''; STATE.profile.name = 'BLANK-DEVICE';
       save();
       await restore(text, 'BACKUP-ME');
-      o.blankRegion = STATE.settings.azureRegion;
-      o.blankAzure = STATE.settings.azureKey;
+      o.blankKey = STATE.settings.foodAiKey || '';
       return o;
     });
-    t.ok('guard: the backup file carries a region to argue with', r.fileRegion === 'westeurope', r);
-    t.ok('the backup still carries no Azure key', r.fileHasAzure === false, r);
     t.ok('the backup still carries no Gemini key', r.fileHasGemini === false, r);
     t.eq('the Gemini key survives restoring a backup', r.geminiAfter, 'GEMINI-DEVICE', r);
     t.ok('so the AI food import still works afterwards', r.readyAfter === true, r);
-    t.eq('the Azure key survives restoring a backup', r.azureAfter, 'AZ-DEVICE', r);
-    t.eq("and takes the DEVICE's region, not the file's", r.regionAfter, 'canadacentral', r);
-    t.eq('a device with no key of its own takes the file’s region', r.blankRegion, 'westeurope', r);
-    t.eq('and gains no key it never had', r.blankAzure, '', r);
+    t.eq('a device with no key of its own gains none', r.blankKey, '', r);
     // floors: the restore is still a restore
     t.eq('the backup’s diet really did replace the device’s', r.dietAfter, 'vegan', r);
     t.eq('and so did its personal records', r.prAfter, 41, r);
@@ -1028,6 +981,9 @@ export default async function () {
         const tb = stop.split(':')[0], pane = stop.split(':')[1];
         go(tb);
         if (pane) { try { setProgressTab(pane); } catch (e) {} }
+        /* innerText is empty inside a closed fold, so every fold is opened first:
+           a button in one still has to have a name. */
+        document.querySelectorAll('.view.active details').forEach(d => { d.open = true; });
         Array.from(document.querySelectorAll('.view.active button')).forEach(b => {
           out.buttons.total++;
           const oc = b.getAttribute('onclick') || '';
@@ -1279,9 +1235,8 @@ export default async function () {
   }
 
   // ---- a device credential is not in any backup, so clearing it asks -------
-  /* exportData() strips azureKey and foodAiKey on purpose, so a backup holds no
-     opinion about either and a restore cannot undo the tap. clearAzureKey()
-     confirmed; the Gemini key was cleared by a bare setFoodAiKey('') on a chip
+  /* exportData() strips foodAiKey on purpose, so a backup holds no opinion about
+     it and a restore cannot undo the tap. The Gemini key was cleared by a bare setFoodAiKey('') on a chip
      a few pixels from the password field, with a toast reading "Cleared".
      The route is driven through the CHIP, not the helper — the difference the
      Convert-button escape was made of. */
@@ -1290,7 +1245,7 @@ export default async function () {
       const o = {}, asks = [], orig = window.confirm;
       const chip = () => [...document.querySelectorAll('#v-guide .chip')]
         .find(b => (b.textContent || '').trim() === 'Clear key');
-      STATE.settings.foodAiKey = 'AIza-test'; STATE.settings.azureKey = 'az-test'; save();
+      STATE.settings.foodAiKey = 'AIza-test'; save();
       go('guide'); renderGuide();
       o.chipFound = !!chip();
       window.confirm = m => { asks.push(m); return false; };
@@ -1301,18 +1256,13 @@ export default async function () {
       if (chip()) chip().click();
       o.acceptCleared = !STATE.settings.foodAiKey;
       o.geminiMsg = asks[0] || '';
-      // the twin
-      asks.length = 0;
-      clearAzureKey();
-      o.azCleared = !STATE.settings.azureKey;
-      o.azMsg = asks[0] || '';
       // THE FLOOR: SAVING a key must not ask anything.
       asks.length = 0;
       setFoodAiKey('AIza-again');
       o.saveAsked = asks.length;
       o.saveWorked = STATE.settings.foodAiKey === 'AIza-again';
       window.confirm = orig;
-      STATE.settings.foodAiKey = ''; STATE.settings.azureKey = ''; save();
+      STATE.settings.foodAiKey = ''; save();
       return o;
     });
     t.ok('guard: the Clear key chip is on screen with a key saved', r.chipFound, r);
@@ -1320,8 +1270,6 @@ export default async function () {
     t.ok('and saying no keeps the key', r.declineKeptKey, r);
     t.ok('saying yes really clears it', r.acceptCleared, r);
     t.ok('the Gemini confirm says a backup cannot bring it back', /backup/i.test(r.geminiMsg), r.geminiMsg);
-    t.ok('the Azure twin still clears', r.azCleared, r);
-    t.ok('and its confirm says the same thing', /backup/i.test(r.azMsg), r.azMsg);
     /* THE FLOOR. A confirm bolted onto the setter would satisfy every
        assertion above and make entering a key a two-tap chore. */
     t.eq('saving a key asks nothing', r.saveAsked, 0, r);
@@ -7433,7 +7381,7 @@ export default async function () {
         save();
         out.before = { log: JSON.stringify(STATE.footLog), hold: footHold() };
         const clone = JSON.parse(JSON.stringify(STATE));
-        if (clone.settings) { delete clone.settings.azureKey; delete clone.settings.foodAiKey; }
+        if (clone.settings) delete clone.settings.foodAiKey;
         TRANSIENT_KEYS.forEach(k => { delete clone[k]; });
         out.inBackup = JSON.stringify(clone.footLog);
         STATE = DEFAULT_STATE(); normalizeState();
@@ -8549,7 +8497,7 @@ export default async function () {
      Measured on a genuinely offline context: _visionEstimate() ran the full
      three-model retry ladder for 43.2 SECONDS before the athlete was told
      anything, while navigator.onLine had been false throughout. Its sibling
-     the neural-voice path checks it, and runAIDiagnostic() opens with a short
+     runAIDiagnostic() opens with a short
      reachability ping for exactly this reason.
 
      COUNT THE CALLS, NOT THE CLOCK. A time-based assertion is flaky on a slow

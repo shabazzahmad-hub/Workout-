@@ -24806,3 +24806,45 @@ by a movement and by a warm-up step, and two flags would drift.
   Dragon Flag keeps its photo, because its legs are straight.
 - Suite 16 plays a tiny WebM for this, because its browser cannot decode H.264 and
   an .mp4 falls back to the photo before anything is measured.
+
+## Every coach in its own recorded voice (v560)
+
+The athlete asked for the Microsoft (Azure) voice to go and for all 44 coaches to
+keep their names and speeches, each in a natural voice, in a drill-instructor
+manner. The lines are recorded ahead of time with Kokoro (open model, Apache 2.0)
+and shipped as files. No key, no account, nothing sent. Suite 37 covers all of it.
+
+- **`voice/1/<coach>/`** holds the packs: `s` (speeches and stock phrases), `n`
+  (numbers), `m` (names of exercises with no full file), `x-<key>` (one exercise),
+  `f-<hash>` (one stretch). A pack is `CFV1`, an index of exact words, then Ogg
+  Opus clips. A line is spoken by matching its words against the index.
+- **THE WORDS ARE THE KEY.** Change a coach's line, an exercise's name, why or cue,
+  or a stretch, and its recording no longer matches: suite 37 fails by name, and
+  until it is recorded again the phone's own voice says that line. Never fix that
+  by loosening the check.
+- **A changed recording needs a new folder number** (`VOICE_DIR` in index.html AND
+  sw.js). The worker keeps a file for good and never asks again. Adding files needs
+  no new number. Run `node tools/voice-cast.mjs` after any change.
+- **A set is never silent.** Missing, slow (`REC_WAIT_MS`), broken, locked or offline:
+  every path ends in `_deviceSpeak()`. Lines with the athlete's own numbers (brief,
+  recap, readiness) are always the phone's voice.
+- **About a dozen coaches have recorded each exercise, not all 44** (size). `voiceCovers()`
+  says who. Auto only deals an exercise to one of them. A coach picked by name says
+  the names and speeches himself and borrows the coaching from `voiceStandIn()`.
+- **Auto is a queue in its own storage key** (`COACH_QUEUE_KEY`), outside STATE, so it
+  outlives a restart, a backup and an app close. `autoRoll(exercise)` at every
+  timer start; nothing passed means a rest, which keeps the coach.
+- `dropOldVoice()` and `scrubOldVoice()` delete the retired Azure fields wherever an
+  old state arrives from. Keep them: old backups still carry them.
+- The harness serves the page WITHOUT recordings unless a suite passes
+  `{ voices: true }`, because the older suites assert on the phone's voice.
+- The voices are described by accent as their maker states it (`tools/voice-cast.json`:
+  a American, b British, e Spanish, h Hindi, i Italian, j Japanese, p Portuguese).
+  Never call one anything the maker does not say.
+- **THE NUMBER OF VOICES IS COUNTED, NEVER TYPED** (`castVoices()`, from
+  `tools/voice-cast.json` through the VOICE_CAST block). The athlete found Settings
+  saying "5 different voices" beside 44 recorded coaches. The phone's own voices are
+  the BACKUP everywhere they are named. Suite 37 G opens every tab, pop-up and player
+  screen and fails on the old wording or a wrong count.
+- **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
+  2026: "look at the app completed and ensure everything synchronizes").

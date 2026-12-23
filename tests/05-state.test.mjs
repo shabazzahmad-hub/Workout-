@@ -147,11 +147,11 @@ export default async function run() {
       try { upsertMeasure(94, 86.5); o.measures = STATE.measurements.length; } catch (e) { o.measErr = String(e).slice(0, 120); }
       try {
         STATE.settings = STATE.settings || {};
-        STATE.settings.azureKey = 'SECRET-AZURE'; STATE.settings.foodAiKey = 'SECRET-GEMINI';
+        STATE.settings.foodAiKey = 'SECRET-GEMINI';
         const s = JSON.parse(JSON.stringify(STATE));
-        if (s.settings) { delete s.settings.azureKey; delete s.settings.foodAiKey; }
+        if (s.settings) delete s.settings.foodAiKey;
         const json = JSON.stringify(s);
-        o.keysStripped = !/SECRET-AZURE|SECRET-GEMINI/.test(json);
+        o.keysStripped = !/SECRET-GEMINI/.test(json);
         const back = JSON.parse(json);
         o.exportKeeps = !!back.baseline && back.progressPtr != null && Array.isArray(back.measurements);
       } catch (e) { o.expErr = String(e).slice(0, 120); }
@@ -1406,7 +1406,7 @@ export default async function run() {
     await waitForBoot(page);
     await seedAthlete(page);
     const r = await page.evaluate(() => {
-      const out = { read: {}, neural: {} };
+      const out = { read: {} };
       // THE READ SITES, with the boot repair deliberately not run
       [42, {}, [], true, '', '   '].forEach(v => {
         STATE.settings.foodAiKey = v;
@@ -1415,49 +1415,35 @@ export default async function run() {
       STATE.settings.foodAiKey = 'AIza-real-looking-key';
       out.realKeyReady = foodAIReady();
 
-      STATE.settings.neuralOn = true;
-      [[42, 'eastus'], ['k', 42], [{}, {}], ['', 'eastus']].forEach(([k, rg]) => {
-        STATE.settings.azureKey = k; STATE.settings.azureRegion = rg;
-        out.neural[JSON.stringify([k, rg])] = neuralReady();
-      });
-      STATE.settings.azureKey = 'realkey'; STATE.settings.azureRegion = 'eastus';
-      out.realNeuralReady = neuralReady();
-
       // THE BOOT REPAIR
-      STATE.settings.foodAiKey = {}; STATE.settings.azureKey = 42; STATE.settings.azureRegion = [];
+      STATE.settings.foodAiKey = {};
       normalizeState();
-      out.dropped = { food: STATE.settings.foodAiKey === undefined,
-                      az: STATE.settings.azureKey === undefined,
-                      rg: STATE.settings.azureRegion === undefined };
+      out.dropped = { food: STATE.settings.foodAiKey === undefined };
       // FLOOR: a real key survives the boot — this is the one field an athlete
       // cannot get back from a backup, because backups never carry it
-      STATE.settings.foodAiKey = 'AIza-real'; STATE.settings.azureKey = 'realkey';
-      STATE.settings.azureRegion = 'eastus';
+      STATE.settings.foodAiKey = 'AIza-real';
       normalizeState();
-      out.kept = { food: STATE.settings.foodAiKey, az: STATE.settings.azureKey, rg: STATE.settings.azureRegion };
-      // FLOOR: a backup still carries neither key
+      out.kept = { food: STATE.settings.foodAiKey };
+      // FLOOR: a backup still does not carry it
       out.backupClean = (() => { const c = JSON.parse(JSON.stringify(STATE));
-        if (c.settings) { delete c.settings.azureKey; delete c.settings.foodAiKey; }
-        return !c.settings.azureKey && !c.settings.foodAiKey; })();
-      delete STATE.settings.foodAiKey; delete STATE.settings.azureKey; STATE.settings.neuralOn = false;
+        if (c.settings) delete c.settings.foodAiKey;
+        return !c.settings.foodAiKey; })();
+      delete STATE.settings.foodAiKey;
       return out;
     });
 
     t.ok('guard: a real key still reads as ready', r.realKeyReady === true, r.realKeyReady);
     t.ok('a key that is not a string never reads as ready',
       Object.keys(r.read).every(k => r.read[k] === false), JSON.stringify(r.read));
-    t.ok('guard: a real neural key and region still read as ready', r.realNeuralReady === true, r.realNeuralReady);
-    t.ok('and the neural path refuses a junk key or a junk region the same way',
-      Object.keys(r.neural).every(k => r.neural[k] === false), JSON.stringify(r.neural));
     t.ok('the boot repair drops a credential that is not a string',
-      r.dropped.food && r.dropped.az && r.dropped.rg, JSON.stringify(r.dropped));
+      r.dropped.food, JSON.stringify(r.dropped));
     /* FLOOR: these are the ONE thing no backup can restore, because exportData()
        strips them on purpose — a repair that dropped a real key would be the
        worst possible over-eager twin. */
     t.ok('while a real credential survives the boot untouched',
-      r.kept.food === 'AIza-real' && r.kept.az === 'realkey' && r.kept.rg === 'eastus',
+      r.kept.food === 'AIza-real',
       JSON.stringify(r.kept));
-    t.ok('and a backup still carries neither key', r.backupClean === true, r.backupClean);
+    t.ok('and a backup still does not carry it', r.backupClean === true, r.backupClean);
 
     errors.filter(e => /render/.test(e)).forEach(e => t.fail('the credential repair reached the render boundary', e));
     await browser.close();
@@ -3612,7 +3598,7 @@ export default async function run() {
          the coach uses, so that is what is asserted. */
       [99, -3].forEach(v => {
         STATE.settings.voicePitch = v; normalizeState(); go('guide');
-        const el = document.querySelector('#v-guide input[aria-label="Coach voice depth"]');
+        const el = document.querySelector('#v-guide input[aria-label="Backup voice depth"]');
         o.vpSlider[String(v)] = el ? [+el.value, +el.min, +el.max, voicePitchPref()] : null;
       });
       /* NO BOOT, and a non-finite number — the same pair the cadence slider
@@ -3622,7 +3608,7 @@ export default async function run() {
          the boot repair drops a junk pitch, so a booted case cannot tell the
          two apart either. A cross-tab adopt is the door with no boot. */
       { STATE.settings.voicePitch = NaN; go('guide'); render();
-        const el = document.querySelector('#v-guide input[aria-label="Coach voice depth"]');
+        const el = document.querySelector('#v-guide input[aria-label="Backup voice depth"]');
         o.vpSlider.NaN = el ? [+el.value, +el.min, +el.max,
                                (voicePitchPref() !== null ? voicePitchPref() : localPitchFor(null))] : null; }
       [78, 60, 110, 999, 10, 'x'].forEach(v => {
@@ -3640,9 +3626,10 @@ export default async function run() {
       STATE.settings.voicePitch = 99; STATE.settings.voiceRate = 99;
       go('guide'); render();
       const gv = document.querySelector('#v-guide');
+      gv.querySelectorAll('details').forEach(d => { d.open = true; });   // v560: the phone-voice controls fold away
       o.vpPrinted = (gv.innerText.match(/Fine-tuned to ([\d.]+)/) || [])[1] || null;
       o.vrLabel = (document.getElementById('rvLbl') || {}).textContent;
-      const dep = gv.querySelector('input[aria-label="Coach voice depth"]');
+      const dep = gv.querySelector('input[aria-label="Backup voice depth"]');
       o.depMin = dep && dep.min; o.depMax = dep && dep.max; o.depVal = dep && dep.value;
       /* The tone buttons must still clear the fine-tune, and the slider must
          still set it. */
@@ -4863,7 +4850,7 @@ export default async function run() {
       window.confirm = () => true;
       const snap = st => JSON.stringify(st);
       // undoImport: a key entered since the import survives
-      const old = JSON.parse(JSON.stringify(STATE)); delete old.settings.foodAiKey; delete old.settings.azureKey;
+      const old = JSON.parse(JSON.stringify(STATE)); delete old.settings.foodAiKey;
       localStorage.setItem(PREIMPORT_KEY, snap(old));
       STATE.settings.foodAiKey = 'KEY-NEW'; save();
       undoImport();
@@ -4875,11 +4862,11 @@ export default async function run() {
       undoImport();
       o.clearedStays = STATE.settings.foodAiKey;
       // undoCrossTab: the same rule
-      const old3 = JSON.parse(JSON.stringify(STATE)); delete old3.settings.azureKey;
+      const old3 = JSON.parse(JSON.stringify(STATE)); delete old3.settings.foodAiKey;
       localStorage.setItem(CROSSTAB_KEY, snap(old3));
-      STATE.settings.azureKey = 'AZ-NEW'; STATE.settings.azureRegion = 'eastus'; save();
+      STATE.settings.foodAiKey = 'AZ-NEW'; save();
       undoCrossTab();
-      o.xtKept = STATE.settings.azureKey;
+      o.xtKept = STATE.settings.foodAiKey;
       // FLOOR: the restore still restores athlete data
       const old4 = JSON.parse(JSON.stringify(STATE)); old4.profile.name = 'Restored Name';
       localStorage.setItem(PREIMPORT_KEY, snap(old4));

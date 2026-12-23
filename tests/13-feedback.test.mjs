@@ -550,7 +550,7 @@ export default async function run() {
       STATE._plResume = { ptr: 7, i: 1, s: 0, setsDone: 2, date: todayISO(), ts: Date.now() };
       STATE._undo = { ptr: 6, key: '0-0', at: Date.now(), date: todayISO(), log: null, adapt: 1, weekFeel: null, comeback: null, achievements: {} };
       STATE.pain = [{ exId: 'dips', region: 'shoulders', date: todayISO(), ptr: 1 }];
-      STATE.settings = STATE.settings || {}; STATE.settings.azureKey = 'SECRET-A';
+      STATE.settings = STATE.settings || {}; STATE.settings.foodAiKey = 'SECRET-A';
       save();
       let blob = null;
       const oc = URL.createObjectURL; URL.createObjectURL = b => { blob = b; return 'blob:x'; };

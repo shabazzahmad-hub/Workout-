@@ -221,7 +221,7 @@ export default async function run() {
 
   /* ===================== D. the erase ===================== */
   await page.evaluate(SEED);
-  await page.evaluate(() => { STATE.settings.foodAiKey = 'GEM-SECRET'; STATE.settings.azureKey = 'AZ-SECRET'; save(); });
+  await page.evaluate(() => { STATE.settings.foodAiKey = 'GEM-SECRET'; save(); });
   const all0 = await page.evaluate(() => JSON.stringify(STATE));
   const er = await page.evaluate(() => {
     const o = {};
@@ -239,18 +239,18 @@ export default async function run() {
     return o;
   });
   t.ok('the erase names what goes', /This erases.*profile and goals \(Sam Restart\).*17 workouts.*food log.*7 body measurements and 2 progress photos/i.test(er.text), er.text);
-  t.ok('says the keys stay, and how long the way back lasts', /API keys stay/.test(er.text) && /30 days/.test(er.text) && !/cannot be undone/i.test(er.text), er.text);
+  t.ok('says the keys stay, and how long the way back lasts', /API key stays on this phone/.test(er.text) && /30 days/.test(er.text) && !/cannot be undone/i.test(er.text), er.text);
   t.ok('offers a backup, and the restart, first', er.backup && er.restart, er);
   t.ok('a stray tap cannot erase', er.disabled0 && er.forced === true && er.disabledPart, er);
   t.ok('typing the word arms it, and still erases nothing', er.enabled && er.still, er);
 
   await page.click('#eraseGo'); await wait(600);
   const gone = await page.evaluate(() => ({ on: STATE.onboarded, name: STATE.profile.name, logs: Object.keys(STATE.logs).length, runs: STATE.runs.length,
-    ms: STATE.measurements.length, ph: STATE.photos.length, gem: STATE.settings.foodAiKey, az: STATE.settings.azureKey,
+    ms: STATE.measurements.length, ph: STATE.photos.length, gem: STATE.settings.foodAiKey,
     text: document.querySelector('#v-today').innerText.replace(/\s+/g, ' '), raw: localStorage.getItem(ERASED_KEY) || '',
     wizard: !!document.querySelector('#v-today .ob-step'), sheet: document.querySelector('#scrim').classList.contains('open') }));
   t.ok('everything is erased', !gone.on && gone.name === '' && !gone.logs && !gone.runs && !gone.ms && !gone.ph && gone.wizard && !gone.sheet, gone.text.slice(0, 200));
-  t.ok('the keys stay, and the copy does not hold them', gone.gem === 'GEM-SECRET' && gone.az === 'AZ-SECRET' && gone.raw.length > 1000 && !/GEM-SECRET|AZ-SECRET/.test(gone.raw), gone.raw.length);
+  t.ok('the keys stay, and the copy does not hold them', gone.gem === 'GEM-SECRET' && gone.raw.length > 1000 && !/GEM-SECRET/.test(gone.raw), gone.raw.length);
   t.ok('the welcome screen offers the way back, with its last day', /You erased everything on/.test(gone.text) && /undo that until/.test(gone.text) && /Bring everything back/.test(gone.text) && /Delete the copy for good/.test(gone.text), gone.text.slice(0, 500));
   t.eq('the photographs wait for the undo', await blobs(page), ['ph_pa', 'ph_pb']);
 

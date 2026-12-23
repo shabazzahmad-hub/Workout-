@@ -230,7 +230,7 @@ export default async function run() {
   {
     const r = await page.evaluate(async () => {
       setProteinTarget(165);
-      STATE._plResume = { ptr: 3, i: 1 };          // live scratch that must NOT travel
+      STATE.settings.foodAiKey = 'SECRET-F'; STATE._plResume = { ptr: 3, i: 1 };          // live scratch that must NOT travel
       /* Read the file exportData() actually writes, not a replica of it —
          a hand-rolled clone would pass whether or not the real path carries
          the field. Intercept the Blob on its way to the download. */
@@ -242,14 +242,14 @@ export default async function run() {
         URL.createObjectURL = realURL; HTMLAnchorElement.prototype.click = realClick;
       }
       const backup = JSON.parse(await text.text());
-      delete STATE._plResume;
+      delete STATE._plResume; delete STATE.settings.foodAiKey;
       return { inBackup: backup.nutrition && backup.nutrition.proteinTarget,
         carriesScratch: '_plResume' in backup,
-        keysStripped: !backup.settings || !('azureKey' in backup.settings) };
+        keysStripped: !backup.settings || !('foodAiKey' in backup.settings) };
     });
     t.eq('a backup carries the target', r.inBackup, 165);
     t.ok('while live-session scratch still does not', !r.carriesScratch, r);
-    t.ok('and the API keys still never leave the device', r.keysStripped, r);
+    t.ok('and the API key still never leaves the device', r.keysStripped, r);
   }
 
   /* ---- the control is on screen and repaints when tapped ---------------- */

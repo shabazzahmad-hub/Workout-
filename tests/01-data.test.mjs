@@ -2373,7 +2373,7 @@ export default async function run() {
 
   /* ---- every way OUT of the device is named where consent is formed (v476)
      The privacy policy is the document whose entire job is to list what leaves
-     the phone. It named THREE ways and there are SIX: it was written at v294
+     the phone. It named THREE ways and there were SIX: it was written at v294
      and voice commands shipped at v376, the watch-screenshot reader at v352,
      the tracker-screenshot reader at v253. The strongest wording of all was on
      the FIRST-RUN screen — "skip all three and nothing ever leaves the phone" —
@@ -2422,19 +2422,17 @@ export default async function run() {
     const imageBullet = bulletOf('Image lookup');
     const voiceBullet = bulletOf('Voice commands');
     const offBullet   = bulletOf('Packaged-food');
-    const azureBullet = bulletOf('Premium coach voice');
     const reportBullet = bulletOf('Problem reports');
     const demoBullet = bulletOf('Exercise demos');
-    t.ok('guard: all six exception bullets were found by name',
-      [imageBullet, voiceBullet, offBullet, azureBullet, reportBullet, demoBullet].every(b => b.length > 80),
-      [imageBullet, voiceBullet, offBullet, azureBullet, reportBullet, demoBullet].map(b => b.length).join(','));
+    t.ok('guard: all five exception bullets were found by name',
+      [imageBullet, voiceBullet, offBullet, reportBullet, demoBullet].every(b => b.length > 80),
+      [imageBullet, voiceBullet, offBullet, reportBullet, demoBullet].map(b => b.length).join(','));
 
     const CAPS = [
       ['Open Food Facts', /world\.openfoodfacts\.org/,           offBullet,   /open\s*food\s*facts/i, /open\s*food\s*facts/i],
       ['Gemini',          /generativelanguage\.googleapis\.com/,  imageBullet, /gemini/i,              /gemini/i],
       ['tracker shot',    /estimateFoodFromScreenshot/,           imageBullet, /screenshot of another/i, /screenshot/i],
       ['watch shot',      /ACTIVITY_PROMPT/,                      imageBullet, /watch/i,               /watch/i],
-      ['Azure voice',     /SPEECH_SDK_URL/,                       azureBullet, /azure/i,               /azure/i],
       ['microphone',      /webkitSpeechRecognition/,              voiceBullet, /microphone/i,          /microphone/i],
       /* v518: the report opens a PRE-FILLED issue, and the address itself
          carries the text to GitHub the moment it is opened — so it is a way
@@ -2452,7 +2450,7 @@ export default async function run() {
     /* GUARD: proven able to fail in BOTH directions, on a synthetic document,
        so it stays true whatever the real files become. */
     t.ok('guard: the rule reports a document that omits a capability',
-      !/microphone/i.test('a policy that names gemini and azure only'), 'synthetic');
+      !/microphone/i.test('a policy that names gemini only'), 'synthetic');
     t.ok('guard: and stays quiet on one that names it',
       /microphone/i.test('this one names the microphone'), 'synthetic');
 
