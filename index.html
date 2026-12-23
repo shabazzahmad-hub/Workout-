@@ -692,7 +692,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='564';
+const APP_VERSION='565';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -1157,7 +1157,7 @@ const EX = {
     cues:['Small controlled circles beat big sloppy ones','Lower back stays flat against the pull — don\'t let it arch','Keep breathing — don\'t hold your breath through the set'],
     mistakes:['Letting the lower back arch off the brace','Circles getting bigger and faster instead of staying controlled']},
   /* -- compound bodyweight strength (whole-body, burns more calories) -- */
-  squat:{name:'Bodyweight Squat',region:'strength',unit:'reps',img:'ex-squat.jpg',anchor:'squat',repCap:35,hardness:1,base:16,rest:45,
+  squat:{name:'Bodyweight Squat',region:'strength',unit:'reps',img:'ex-squat.jpg',vid:'ex-squat.mp4',anchor:'squat',repCap:35,hardness:1,base:16,rest:45,
     why:'The biggest bang-for-buck lower-body move — recruits huge muscle to raise your metabolism and burn fat while you brace the core.',
     steps:['Stand tall, feet shoulder-width, toes slightly out.','Brace your abs and push your hips back and down.','Lower until thighs are about parallel, chest up, knees tracking over toes.','Drive through your heels to stand, squeezing glutes at the top.'],
     cues:['Chest proud, core braced','Knees track over the toes','Full depth, controlled tempo'],
@@ -9047,7 +9047,7 @@ function plSegsHTML(){return PLAYER.items.map((m,idx)=>`<div class="pl-seg ${idx
 /* Clips a video service made whose terms ask for its name wherever the clip is
    shown: file name to maker. Keyed on the FILE, so the player, HIIT, the tests
    and the warm-up flows all name it from this one line. */
-const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI','ex-squatjack.mp4':'Kling AI','ex-sideplankreach.mp4':'Kling AI','ex-sbagshuttle.mp4':'Kling AI','ex-hollowflutter.mp4':'Kling AI','ex-reverselunge.mp4':'Kling AI','ex-kbrow.mp4':'Kling AI','ex-reverseplank.mp4':'Kling AI','ex-bicycle.mp4':'Kling AI','ex-dbfloor.mp4':'Kling AI','ex-hiplift.mp4':'Kling AI','ex-standingoblique.mp4':'Kling AI','ex-kbrenegade.mp4':'Kling AI','ex-hindupushup.mp4':'Kling AI','ex-inclinepushup.mp4':'Kling AI','ex-vertcrunch.mp4':'Kling AI','ex-tempopushup.mp4':'Kling AI','ex-dbrdl.mp4':'Kling AI','ex-chinup.mp4':'Kling AI','ex-dbpallof.mp4':'Kling AI','ex-pikepushup.mp4':'Kling AI','ex-plankjack.mp4':'Kling AI','ex-mountainclimber.mp4':'Kling AI','ex-crossclimber.mp4':'Kling AI','ex-sprawl.mp4':'Kling AI','ex-pseudoplanche.mp4':'Kling AI','ex-typewriter.mp4':'Kling AI','ex-highknees.mp4':'Kling AI','ex-fastfeet.mp4':'Kling AI','ex-flutter.mp4':'Kling AI','ex-hollowrock.mp4':'Kling AI','ex-legraise.mp4':'Kling AI','ex-singlebridge.mp4':'Kling AI','ex-hipthrust.mp4':'Kling AI','ex-situp.mp4':'Kling AI','ex-russiantwist.mp4':'Kling AI','ex-weightedtwist.mp4':'Kling AI','ex-sidedip.mp4':'Kling AI','ex-kneeraise.mp4':'Kling AI','ex-invertedrowelev.mp4':'Kling AI','ex-crabwalk.mp4':'Kling AI','ex-bearcrawl.mp4':'Kling AI','ex-plankrot.mp4':'Kling AI'};
+const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI','ex-squatjack.mp4':'Kling AI','ex-sideplankreach.mp4':'Kling AI','ex-sbagshuttle.mp4':'Kling AI','ex-hollowflutter.mp4':'Kling AI','ex-reverselunge.mp4':'Kling AI','ex-kbrow.mp4':'Kling AI','ex-reverseplank.mp4':'Kling AI','ex-bicycle.mp4':'Kling AI','ex-dbfloor.mp4':'Kling AI','ex-hiplift.mp4':'Kling AI','ex-standingoblique.mp4':'Kling AI','ex-kbrenegade.mp4':'Kling AI','ex-hindupushup.mp4':'Kling AI','ex-inclinepushup.mp4':'Kling AI','ex-vertcrunch.mp4':'Kling AI','ex-tempopushup.mp4':'Kling AI','ex-dbrdl.mp4':'Kling AI','ex-chinup.mp4':'Kling AI','ex-dbpallof.mp4':'Kling AI','ex-pikepushup.mp4':'Kling AI','ex-plankjack.mp4':'Kling AI','ex-mountainclimber.mp4':'Kling AI','ex-crossclimber.mp4':'Kling AI','ex-sprawl.mp4':'Kling AI','ex-pseudoplanche.mp4':'Kling AI','ex-typewriter.mp4':'Kling AI','ex-highknees.mp4':'Kling AI','ex-fastfeet.mp4':'Kling AI','ex-flutter.mp4':'Kling AI','ex-hollowrock.mp4':'Kling AI','ex-legraise.mp4':'Kling AI','ex-singlebridge.mp4':'Kling AI','ex-hipthrust.mp4':'Kling AI','ex-situp.mp4':'Kling AI','ex-russiantwist.mp4':'Kling AI','ex-weightedtwist.mp4':'Kling AI','ex-sidedip.mp4':'Kling AI','ex-kneeraise.mp4':'Kling AI','ex-invertedrowelev.mp4':'Kling AI','ex-crabwalk.mp4':'Kling AI','ex-bearcrawl.mp4':'Kling AI','ex-plankrot.mp4':'Kling AI','ex-squat.mp4':'Kling AI'};
 function clipByText(src){return typeof src==='string'&&Object.hasOwn(CLIP_BY,src)?'Made with '+CLIP_BY[src]:'';}
 /* The exercise inside the ring: a looping clip where one exists, else the
    still. A video that fails to load falls back to the photo; a photo that
