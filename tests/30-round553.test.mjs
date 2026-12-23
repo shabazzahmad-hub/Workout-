@@ -261,7 +261,10 @@ export default async function run() {
   await wait(500);
   const back = await page.evaluate(() => ({ s: JSON.stringify(STATE), asked: window.__asked.length, copy: localStorage.getItem(ERASED_KEY), text: document.querySelector('#v-today').innerText.slice(0, 200) }));
   const A = JSON.parse(all0), B = JSON.parse(back.s), skip = ['_rev', '_base', '_saved', '_savedAt', '_opens', '_dataRepaired'];
-  t.eq('undo brings back every field', Object.keys({ ...A, ...B }).filter(k => !skip.includes(k) && JSON.stringify(A[k]) !== JSON.stringify(B[k])), []);
+  /* Key ORDER is not a difference: the keys are put back last, by design. */
+  const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.fromEntries(Object.keys(x).sort().map(y => [y, x[y]])) : x);
+  t.eq('undo brings back every field', Object.keys({ ...A, ...B }).filter(k => !skip.includes(k) && canon(A[k]) !== canon(B[k]))
+    .map(k => k + ': ' + canon(A[k]).slice(0, 700) + ' -> ' + canon(B[k]).slice(0, 700)), []);
   t.ok('no repair is claimed', !B._dataRepaired);
   t.eq('and every photograph', await blobs(page), ['ph_pa', 'ph_pb']);
   t.ok('without asking an app that has nothing to lose, and leaves no copy', back.asked === 0 && back.copy === null && /TODAY/i.test(back.text), back.text);

@@ -22623,7 +22623,7 @@ function assessSeries(){
   /* THE LIVE ARM ASKS THE SAME QUESTION AS THE ARCHIVED ONE. This pushed on
      `maxes` alone, so the two were not symmetric: an archived estimated
      baseline was filtered and the live one was drawn. */
-  _push(STATE.baseline);
+  if(testedRecord(STATE.baseline)&&!(STATE.baseline.carried===true&&list.length))list.push({date:STATE.baseline.date,maxes:STATE.baseline.maxes,subs:STATE.baseline.subs});
   /* skipReassess() carries the previous block's maxes forward stamped with
      today's date and flagged deferred. Plotting those drew a dead-flat strength
      trend from tests that never happened — which reads as a plateau, which is
@@ -28382,7 +28382,7 @@ const ERASE_WORD='ERASE';
 let _eraseNoUndo=false;   // set once this phone has refused the copy, and said so
 function openErase(){
   _eraseNoUndo=false;
-  const P=STATE.profile||{},done=sessionsDoneCount(),ms=(STATE.measurements||[]).length,ph=(STATE.photos||[]).length;
+  const done=sessionsDoneCount(),ms=(STATE.measurements||[]).length,ph=(STATE.photos||[]).length;
   const days=Object.keys((STATE.nutrition&&STATE.nutrition.days)||{}).length;
   const keys=!!(STATE.settings&&(STATE.settings.azureKey||STATE.settings.foodAiKey));
   openSheet(`<h3>Erase everything</h3>
@@ -28413,7 +28413,7 @@ function eraseConfirmed(){
   if(!_eraseTyped())return;
   if(hardReset(_eraseNoUndo?{noUndo:true}:undefined)){
     closeSheet();
-    toast(_eraseNoUndo?'Everything is erased':'Everything is erased. You can undo it for '+UNDO_DAYS+' days',4200);
+    toast(_eraseNoUndo?'Everything is erased':'Everything is erased. You can undo it for '+plural(UNDO_DAYS,'day'),4200);
     return;
   }
   /* Nothing has been erased. The promise above it is no longer true, so it is

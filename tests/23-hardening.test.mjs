@@ -8733,7 +8733,7 @@ export default async function () {
     t.eq('the reviver rule is written exactly once', probe.src.ruleWrittenTimes, 1, probe.src);
     t.ok('the loader asks for it', probe.src.loader, probe.src);
     t.ok('the cross-tab listener asks for it', probe.src.listener, probe.src);
-    t.eq('and both one-step-back restores ask for it', probe.src.restores, 2, probe.src);
+    t.eq('and all three one-step-back restores ask for it (v553 added the erase undo)', probe.src.restores, 3, probe.src);
     t.ok('and so does the importer, so there is one copy of the rule',
       probe.src.importer, probe.src);
   }
