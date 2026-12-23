@@ -632,7 +632,7 @@ export default async function run() {
       /* And the erase means the store — every store, not only the photos.
          The app writes exactly two localStorage keys and two kinds of
          IndexedDB key, so this is the whole surface rather than a sample. */
-      STATE.settings.foodAiKey = 'GEMINI-KEY'; STATE.settings.azureKey = 'AZ-KEY';
+      STATE.settings.foodAiKey = 'GEMINI-KEY';
       save();
       try { localStorage.setItem(PREIMPORT_KEY, JSON.stringify(STATE)); } catch (e) {}
       hardReset();
@@ -641,13 +641,13 @@ export default async function run() {
          one the pre-import snapshot named goes with that snapshot. */
       o.inUndoWindow = await keys();
       o.lsInUndoWindow = Object.keys(localStorage).sort();
-      o.copyHasKeys = /GEMINI-KEY|AZ-KEY/.test(localStorage.getItem(ERASED_KEY) || '');
+      o.copyHasKeys = /GEMINI-KEY/.test(localStorage.getItem(ERASED_KEY) || '');
       deleteEraseCopyForGood();
       await new Promise(z => setTimeout(z, 400));
       o.afterReset = await keys();
       o.allIdbAfter = await new Promise(res => { try { const rq = idb.transaction('kv', 'readonly').objectStore('kv').getAllKeys(); rq.onsuccess = () => res((rq.result || []).map(String).sort()); rq.onerror = () => res([]); } catch (e) { res([]); } });
       o.allLsAfter = Object.keys(localStorage).sort();
-      o.credsKept = STATE.settings.foodAiKey === 'GEMINI-KEY' && STATE.settings.azureKey === 'AZ-KEY';
+      o.credsKept = STATE.settings.foodAiKey === 'GEMINI-KEY';
       o.reallyReset = STATE.onboarded === false;
       window.confirm = realConfirm;
       return o;
@@ -664,7 +664,7 @@ export default async function run() {
     t.eq('and nothing but the fresh state is left in the device store', r.allIdbAfter, ['coreforge.v1']);
     t.eq('or in localStorage — the pre-import snapshot goes with it', r.allLsAfter, ['coreforge.v1']);
     t.ok('guard: it really was a reset', r.reallyReset, r);
-    t.ok('FLOOR: the two device credentials still survive it', r.credsKept, r);
+    t.ok('FLOOR: the device credential still survives it', r.credsKept, r);
   }
 
   /* ---- the file the athlete keeps must not count a non-picture as a photo --
@@ -691,7 +691,7 @@ export default async function run() {
       o.toastJunk = (document.getElementById('toast') || {}).textContent || '';
       const parsed = text ? JSON.parse(text) : {};
       o.embedded = Object.keys(parsed._photoData || {}).sort();
-      o.fileHasNoKeys = !/azureKey|foodAiKey/.test(text);
+      o.fileHasNoKeys = !/foodAiKey/.test(text);
 
       /* FLOOR: two real photographs are both embedded and neither is called
          missing — a guard that refused everything would satisfy the case above

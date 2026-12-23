@@ -247,9 +247,9 @@ export default async function run() {
   }
 
   /* ---- the first-run privacy claim is true ------------------------------
-     "Nothing is uploaded" was an absolute, and two opt-in features break it:
-     the food-photo lookup posts to Google Gemini and the neural voice posts to
-     Azure. Both are described where they are switched on — but consent is
+     "Nothing is uploaded" was an absolute, and an opt-in feature breaks it: the
+     food-photo lookup posts to Google Gemini. It is described where it is
+     switched on — but consent is
      formed on the first-run screen, which had already promised otherwise. */
   {
     const r = await page.evaluate(() => {
@@ -259,14 +259,14 @@ export default async function run() {
       return { txt,
         saysLocal: /only on this phone/i.test(txt),
         namesGemini: /gemini/i.test(txt),
-        namesAzure: /azure/i.test(txt),
+        namesRetired: /azure|microsoft|premium/i.test(txt),
         saysOptIn: /own API key/i.test(txt),
         absolute: /Nothing is uploaded\.\s*$/.test(txt.trim()) };
     });
     t.ok('the note still says training data is local', r.saysLocal, r.txt);
     t.ok('it names Google Gemini as a recipient', r.namesGemini, r.txt);
-    t.ok('and Microsoft Azure', r.namesAzure, r.txt);
-    t.ok('and says both need the athlete\'s own key', r.saysOptIn, r.txt);
+    t.ok('and no longer names the voice service v560 removed', !r.namesRetired, r.txt);
+    t.ok('and says it needs the athlete\'s own key', r.saysOptIn, r.txt);
     t.ok('the unqualified "nothing is uploaded" claim is gone', !r.absolute, r.txt);
   }
   {
@@ -277,7 +277,7 @@ export default async function run() {
       try { obMount(document.querySelector('#v-today')); txt = document.querySelector('#v-today').innerText; }
       catch (e) { threw = String(e).slice(0, 120); }
       STATE.onboarded = before;
-      return { threw, hasClaim: /only on this phone/i.test(txt), names: /Gemini|Azure/i.test(txt) };
+      return { threw, hasClaim: /only on this phone/i.test(txt), names: /Gemini/i.test(txt) };
     });
     t.ok('onboarding renders the note without throwing', !r.threw, r);
   }

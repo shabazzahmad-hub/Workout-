@@ -8,10 +8,9 @@
 <!-- Hardening that cannot break a feature: no plugins, no <base> hijacking, no
      form posts. (frame-ancestors is deliberately absent — it is ignored in a
      meta tag and only works as an HTTP header, which GitHub Pages cannot set.)
-     script-src/connect-src are deliberately NOT locked down yet: the Azure
-     Speech SDK loads via an aka.ms redirect and talks over WebSockets to a
-     region host, so a wrong allow-list would silently kill neural voices. That
-     needs the real hosts confirmed on-device first. -->
+     script-src/connect-src are deliberately NOT locked down: the food lookup and
+     the photo estimate talk to outside hosts that have not been listed and
+     confirmed on a real phone. -->
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -693,7 +692,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='559';
+const APP_VERSION='560';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -2205,8 +2204,7 @@ const DEFAULT_STATE=()=>({
   photos:[],                // progress photos: {id,date,pose} (image bytes live in IndexedDB)
   achievements:{},          // unlocked milestone badges: {id:date}
   restDays:{},              // logged rest days: {date:true}
-  settings:{sound:true,vibrate:true,voice:true,voiceName:'',voiceTone:'mid',voiceRate:0.98,repTempo:3,hype:true,coach:'auto',beat:true,beatVol:0.55,theme:'mint',
-    neuralOn:false,azureKey:'',azureRegion:'eastus'},   // premium online neural voices (Azure) — off until a key is entered
+  settings:{sound:true,vibrate:true,voice:true,voiceName:'',voiceTone:'mid',voiceRate:0.98,repTempo:3,hype:true,coach:'auto',beat:true,beatVol:0.55,theme:'mint'},
 });
 let STATE=DEFAULT_STATE();
 
@@ -2416,6 +2414,7 @@ async function load(){
   } else if(bmir){chosen=bmir;fromMirror=true;}
   else if(a){chosen=a;}
   if(chosen)_syncedRev=+chosen._rev||0;   // the revision this tab is now building on
+  if(chosen&&dropOldVoice(chosen.settings))_hadOldVoice=true;
   if(fromMirror){try{localStorage.setItem(STORE_KEY,JSON.stringify(chosen));}catch(e){}toast('Progress restored from backup');}
   if(chosen){const p=chosen;STATE=Object.assign(DEFAULT_STATE(),p);
     STATE.settings=Object.assign(DEFAULT_STATE().settings,p.settings||{});
@@ -9990,7 +9989,8 @@ function plEnterReady(first){
   plBodyWork(isTime?'var(--green)':'var(--fire)');
   PLAYER.phase='ready';PLAYER.phaseAt=monoNow();PLAYER.deadline=0;PLAYER.ready=first?5:3;
   plS('#plNum',PLAYER.ready);plS('#plSub','GET READY');plS('#plCoach','Get into position…');plRingSet(1);
-  autoRoll();beep(1000,.15,0.7);
+  autoRoll(m.exId);{const _nx=PLAYER.items[PLAYER.i+1];if(_nx)voiceAhead(_nx.exId);}
+  beep(1000,.15,0.7);
   /* SAY WHAT IS COMING, BEFORE IT STARTS. The get-ready screen showed the name
      and counted down, and the coach named the movement only on the FIRST set of
      each exercise — so sets two and three arrived as a bare "Go!". Reported
@@ -10804,6 +10804,7 @@ function voiceCmdAdvance(){
   return false;
 }
 function voiceCmdEcho(){
+  if(recPlaying()){_vrSpokeAt=Date.now();return true;}   // a recording always ends, so it needs no ceiling
   let sp=false;
   try{sp=!!(window.speechSynthesis&&speechSynthesis.speaking);}catch(e){sp=false;}
   if(sp){
@@ -12119,7 +12120,7 @@ function openMakeupStopwatch(mode){
     <div style="height:8px"></div>
     <button class="btn ghost" onclick="makeupStopwatchCancel()">Cancel</button>`);
   MUT.iv=setInterval(makeupStopwatchTick,1000);
-  try{coachSpeak(label+'. Timer running.');}catch(e){}
+  try{coachSpeak(label.replace(/^[^A-Za-z]+/,'')+'. Timer running.');}catch(e){}
 }
 function makeupStopwatchTick(){if(!MUT)return;MUT.lastTick=monoNow();if(!MUT.running)return;MUT.secs=swSecs(MUT);const e=$('#mut-num');if(e)e.textContent=fmtTime(MUT.secs);}
 function makeupStopwatchToggle(){if(!MUT)return;MUT.running=!MUT.running;swPause(MUT,MUT.running);const b=$('#mut-toggle');if(b)b.textContent=MUT.running?'Pause':'Resume';}
@@ -12314,7 +12315,8 @@ function ivStep(idx){
   ivRenderStep(INTV.i);
   ivS('#ivNum',fmtTime(INTV.remain));ivS('#ivSub',isWork?'WORK':'REST');ivRingSet(1);
   const pulse=$('#ivPulse');if(pulse){if(isWork&&INTV.running)pulse.classList.add('on');else pulse.classList.remove('on');}
-  autoRoll();
+  autoRoll(isWork?step.exId:'');
+  {const nx=INTV.seq.slice(INTV.i+1).find(q=>q.type==='work');if(nx)voiceAhead(nx.exId);}
   /* THE NAME IS INFORMATION; THE HYPE IS FLAVOUR. `if(!motivate(...))` made the
      hype line REPLACE the announcement, and motivate() returns true whenever
      voice and hype are on — which is the default. Measured: the exercise was
@@ -13321,253 +13323,192 @@ function clearCoachVoices(){
   toast('Every coach is back on Auto',2500);
 }
 
-/* ===== PREMIUM NEURAL VOICES (Azure Cognitive Services · online) =====
-   When enabled with a key, each coach speaks in a genuinely neural Azure voice —
-   hand-picked per persona, with intensity styles (shouting / angry / excited) on
-   the hardcore coaches. Fully optional: the key lives ONLY on this device
-   (localStorage), never in the repo. Offline, missing key, or any API error →
-   automatic fall-back to the built-in device voices, so nothing ever breaks. */
-const NEURAL_STYLE_VOICES=new Set(['en-US-GuyNeural','en-US-DavisNeural','en-US-TonyNeural','en-US-JasonNeural','en-US-JennyNeural','en-US-AriaNeural','en-US-SaraNeural','en-US-NancyNeural','en-US-JaneNeural']);
-const NEURAL_DEFAULT={v:'en-US-GuyNeural'};
-// Per-coach Azure voice + optional express-as style/prosody. Styles are only
-// applied to voices that support them (NEURAL_STYLE_VOICES); others use prosody.
-const COACH_NEURAL={
-  drill:{v:'en-US-GuyNeural',style:'shouting',deg:'2',rate:'+8%'},
-  marine:{v:'en-US-DavisNeural',style:'shouting',deg:'2',rate:'+10%'},
-  navy:{v:'en-GB-ThomasNeural',rate:'-4%',pitch:'-1st'},
-  swat:{v:'en-US-TonyNeural',style:'angry',deg:'1.8'},
-  ultra:{v:'en-US-JasonNeural',style:'excited',deg:'2',rate:'+6%'},
-  hype:{v:'en-US-AndrewNeural',rate:'+8%'},
-  boxing:{v:'en-AU-WilliamNeural',rate:'+10%'},
-  spartan:{v:'en-US-ChristopherNeural',pitch:'-2st',rate:'+2%'},
-  coach:{v:'en-US-RogerNeural',rate:'+4%'},
-  british:{v:'en-GB-AlfieNeural',rate:'+6%'},
-  sensei:{v:'en-GB-OliverNeural',rate:'-10%',pitch:'-1st'},
-  crossfit:{v:'en-US-EricNeural',rate:'+8%'},
-  viking:{v:'en-US-SteffanNeural',pitch:'-2st',rate:'+2%'},
-  mission:{v:'en-US-BrianNeural'},
-  cheer:{v:'en-US-JennyNeural',style:'excited',deg:'2',rate:'+8%'},
-  robot:{v:'en-US-BrianNeural',pitch:'-4st',rate:'-6%'},
-  relentless:{v:'en-US-DavisNeural',style:'angry',deg:'2',pitch:'-2st'},
-  seal:{v:'en-GB-EthanNeural',rate:'+2%'},
-  gunny:{v:'en-US-TonyNeural',style:'shouting',deg:'2',pitch:'-1st'},
-  ranger:{v:'en-AU-DarrenNeural',rate:'+10%'},
-  greenberet:{v:'en-US-TonyNeural',rate:'-4%',pitch:'-1st'},
-  canarmy:{v:'en-CA-LiamNeural'},
-  airborne:{v:'en-US-GuyNeural',rate:'+6%'},
-  engineer:{v:'en-GB-RyanNeural',rate:'-2%',pitch:'-1st'},
-  mp:{v:'en-US-ChristopherNeural',rate:'+2%'},
-  sniper:{v:'en-GB-ThomasNeural',rate:'-8%',pitch:'-1st'},
-  swattrainer:{v:'en-GB-ElliotNeural',rate:'+2%'},
-  iron:{v:'en-US-JasonNeural',style:'angry',deg:'1.6',pitch:'-2st'},
-  track:{v:'en-AU-KenNeural',rate:'+14%'},
-  kru:{v:'en-US-GuyNeural',style:'excited',deg:'1.4',pitch:'-1st'},
-  wrestle:{v:'en-US-EricNeural',rate:'+4%',pitch:'-1st'},
-  flow:{v:'en-GB-SoniaNeural',rate:'-8%'},
-  responder:{v:'en-AU-NeilNeural',rate:'+2%'},
-  commando:{v:'en-GB-NoahNeural',pitch:'-2st'},
-  gymbro:{v:'en-US-AndrewNeural',rate:'+12%',pitch:'+1st'},
-  strongman:{v:'en-US-ChristopherNeural',pitch:'-2st'},
-  endurance:{v:'en-GB-ThomasNeural',rate:'-2%'},
-  advisor:{v:'en-US-DavisNeural',rate:'-2%',pitch:'-1st'},   // deep, warm African-American male — Sarge (matches the on-app athlete)
-  // African-American army drill-sergeant lineup (Davis, with distinct express-as intensities)
-  armydrill:{v:'en-US-DavisNeural',style:'shouting',deg:'2',rate:'+8%'},
-  mastersgt:{v:'en-US-DavisNeural',style:'angry',deg:'1.7',pitch:'-2st'},
-  topcoach:{v:'en-US-DavisNeural',style:'excited',deg:'1.8',rate:'+6%'},
-  femdrill:{v:'en-US-AriaNeural',style:'shouting',deg:'2',rate:'+6%'},   // commanding female drill sergeant
-  britmajor:{v:'en-GB-RyanNeural',rate:'+8%',pitch:'-2st'},   // British parade-ground sergeant major — brisk, deep, clipped
-};
-function neuralCfgFor(persona){return (persona&&COACH_NEURAL[persona.id])||NEURAL_DEFAULT;}
-function neuralReady(){try{const s=STATE.settings||{};return !!(s.neuralOn&&_keyStr(s.azureKey)&&_keyStr(s.azureRegion));}catch(e){return false;}}
-function neuralAvailable(){return neuralReady()&&(navigator.onLine!==false);}
-const _neuralCache=new Map();          // cacheKey -> object URL (per-session; kills repeat API calls)
-/* A PREMIUM VOICE THAT HAS STOPPED WORKING IS SILENT BY DESIGN: coachSpeak()
-   falls back to the device voice and says nothing, so the athlete hears a
-   different voice with nothing on screen to explain it — a promise in UI text
-   (the switch reads On) with no code behind it. Count the failures and name
-   them. NOT automatic: the switch is the athlete's choice, and a monthly
-   allowance that resets is not a reason to turn their setting off for them. */
-let _neuralFails=0,_neuralFailMsg='';
-const NEURAL_FAIL_STRIKES=3;
-function neuralDownHTML(){
-  if(!STATE.settings.neuralOn||_neuralFails<NEURAL_FAIL_STRIKES)return '';
-  const quota=/quota|exceed|limit|403|429/i.test(_neuralFailMsg||'');
-  return `<div class="note warn" style="margin:8px 0">
-    <b>The premium voice is not answering.</b> ${_neuralFails} tries failed this session, so your coaches are speaking in this phone's own voices instead.
-    <div class="tiny" style="margin-top:6px">${quota
-      ?'That reads like the free monthly allowance running out. It resets at the start of the month, and Azure will offer you a paid tier — you do not have to take it.'
-      :'Common causes: no connection, an expired trial key, or a region that does not match the key.'}</div>
-    <div class="btnrow" style="margin-top:8px"><button class="btn sm primary" onclick="useDeviceVoices()">Use this phone&#39;s voices</button></div></div>`;
+/* ===== RECORDED COACH VOICES (v560) =====
+   Every coach speaks in its own voice, recorded ahead of time with Kokoro, an open
+   voice model, and kept with the app in voice/. No key, no account, and nothing is
+   sent anywhere: a recording is a file like a photograph is.
+
+   A pack is one file of short clips plus an index of the exact words in each:
+     voice/1/<coach>/s.bin        the coach's own speeches and the stock phrases
+     voice/1/<coach>/n.bin        reps, seconds and minutes
+     voice/1/<coach>/m.bin        the names of the exercises he has no full file for
+     voice/1/<coach>/x-<key>.bin  one exercise: its name, why it matters, its cues
+     voice/1/<coach>/f-<hash>.bin one warm-up, cool-down or mobility move
+   A line is spoken by finding its words in those indexes, longest match first, and
+   playing the clips back to back. If ANY part of the line has no recording, the
+   whole line goes to the phone's own voice, so a line is never half said.
+
+   THE RULE THAT MATTERS: A SET IS NEVER SILENT. No file, no signal, a slow file, a
+   file that will not decode, sound the browser has not unlocked: each one ends in
+   the phone's voice within REC_WAIT_MS, never in nothing. */
+const VOICE_DIR='voice/1/';
+const VOICE_CREDIT='The voices are computer-made with Kokoro, an open voice model. None of them is a real person.';
+const REC_WAIT_MS=900;        // a cue later than this has missed its moment
+const VOICE_RETRY_MS=60000;     // a pack that failed is asked for again after this
+const VOICE_PACKS_MAX=40;       // packs held in memory; the browser keeps the files
+const VOICE_MAGIC=0x43465631;   // "CFV1"
+const _vp=new Map();            // 'coach/pack' -> {ix,buf,base,bad,at,wait}
+let _vNow='';                   // the exercise or stretch on now, as a pack name
+let _rec=null,_recTok=0;
+function voiceHas(id){return VOICE_ORDER.indexOf(id)>=0;}
+function voiceHash(s){let h=5381;s=String(s);for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36);}
+function voiceFlowKey(it){return 'f-'+voiceHash(String(it&&it.n||'')+'|'+String(it&&it.cue||''));}
+/* Which coaches have this exercise recorded: a hex mask over VOICE_ORDER. Something
+   with no mask has no recordings of its own, so any coach will do. */
+function voiceCovers(id,key){
+  const m=key&&Object.prototype.hasOwnProperty.call(VOICE_COVER,key)?VOICE_COVER[key]:'';
+  if(!m)return true;
+  const i=VOICE_ORDER.indexOf(id);if(i<0)return false;
+  const c=m[m.length-1-(i>>2)];
+  return !!c&&!!(parseInt(c,16)&(1<<(i&3)));
 }
-function useDeviceVoices(){
-  STATE.settings.neuralOn=false;_neuralFails=0;_neuralFailMsg='';save();
-  try{renderGuide();}catch(e){}
-  toast("Premium voices off — your coaches use this phone's own voices",3000);
+/* A coach picked by name stays that coach for every exercise. Where he has no
+   recording of the exercise itself, the instructions come from one who has, a man
+   for a man and a woman for a woman, and always the same one for that exercise. */
+function voiceStandIn(id,key){
+  if(!key||voiceCovers(id,key))return '';
+  const w=VOICE_WOMEN.indexOf(id)>=0,all=VOICE_ORDER.filter(x=>voiceCovers(x,key));
+  const same=all.filter(x=>(VOICE_WOMEN.indexOf(x)>=0)===w),pool=same.length?same:all;
+  return pool.length?pool[parseInt(voiceHash(id+key),36)%pool.length]:'';
 }
-/* Every entry holds a Blob alive for the page lifetime. .clear() dropped the Map
-   entries without revoking, and the prewarm paths add many lines per session, so
-   the audio accumulated unbounded. Revoke on eviction, and bound the map. */
-const _NEURAL_MAX=120;
-function _neuralCacheSet(k,u){
-  if(_neuralCache.size>=_NEURAL_MAX){
-    const oldest=_neuralCache.keys().next().value;
-    try{URL.revokeObjectURL(_neuralCache.get(oldest));}catch(e){}
-    _neuralCache.delete(oldest);
+function voicePack(id,p){
+  const k=id+'/'+p;let e=_vp.get(k);
+  if(e&&!(e.bad&&Date.now()-e.at>VOICE_RETRY_MS)){_vp.delete(k);_vp.set(k,e);return e;}
+  e={ix:null,buf:null,base:0,bad:false,at:Date.now(),wait:null};
+  e.wait=(async()=>{try{
+      const r=await fetchWithTimeout(VOICE_DIR+k+'.bin',{},20000);if(!r.ok)throw new Error('HTTP '+r.status);
+      const b=await r.arrayBuffer(),v=new DataView(b);
+      if(b.byteLength<8||v.getUint32(0)!==VOICE_MAGIC)throw new Error('not a voice pack');
+      const n=v.getUint32(4,true);
+      e.ix=new Map(Object.entries(_jsonSafe(new TextDecoder().decode(new Uint8Array(b,8,n)))));
+      e.base=8+n;e.buf=b;
+    }catch(err){e.ix=null;e.bad=true;e.at=Date.now();}
+    return e;})();
+  _vp.set(k,e);
+  while(_vp.size>VOICE_PACKS_MAX)_vp.delete(_vp.keys().next().value);
+  return e;
+}
+function voicePacksFor(id,key){
+  const out=[voicePack(id,'s'),voicePack(id,'n')];
+  if(key&&VOICE_COVER[key])out.unshift(voicePack(id,voiceCovers(id,key)?key:'m'));
+  return out;
+}
+/* Fetch what a coach needs for an exercise before it is needed. */
+function voicePrep(id,key){
+  try{
+    if(!voiceHas(id)||STATE.settings.voice===false)return;
+    voicePacksFor(id,key);const s=voiceStandIn(id,key);if(s)voicePacksFor(s,key);
+  }catch(e){}
+}
+const _vEnd=c=>c===undefined||/[\s.,!?;…]/.test(c);
+/* The clips that say `text`, in order, or null when any part has no recording. */
+function voiceSegs(text,packs){
+  let s=String(text||'').replace(/\s+/g,' ').trim();const out=[];
+  const at=k=>{for(const e of packs)if(e&&e.ix&&e.ix.has(k))return {e,k};return null;};
+  while(s){
+    let hit=null,len=0,m;
+    if((m=/^(\d+):(\d\d)(?!\d)/.exec(s))){            // 1:30 is said as one minute, thirty seconds
+      const a=at(plural(+m[1],'minute')),b=+m[2]?at(plural(+m[2],'second')):null;
+      if(!a||(+m[2]&&!b))return null;
+      out.push(a);if(b)out.push(b);s=s.slice(m[0].length).replace(/^[\s.,!;…—-]+/,'');continue;
+    }
+    if((m=/^(\d+)(?: seconds|s)(?![a-z])/.exec(s))&&+m[1]>=60&&+m[1]<3600){s=Math.floor(m[1]/60)+':'+String(m[1]%60).padStart(2,'0')+s.slice(m[0].length);continue;}
+    if((m=/^(\d+)s(?![a-z])/.exec(s))){hit=at(plural(+m[1],'second'));len=m[0].length;}
+    if(!hit)for(const e of packs){if(!e||!e.ix)continue;
+      for(const k of e.ix.keys())
+        if(k.length>len&&s.startsWith(k)&&(_vEnd(s[k.length])||/[.!?:]$/.test(k))){hit={e,k};len=k.length;}
+    }
+    if(!hit)return null;
+    out.push(hit);s=s.slice(len).replace(/^[\s.,!;…—-]+/,'');
   }
-  _neuralCache.set(k,u);
+  return out.length?out:null;
 }
-function _neuralCacheClear(){
-  _neuralCache.forEach(u=>{try{URL.revokeObjectURL(u);}catch(e){}});
-  // was _neuralCacheClear() — infinite recursion. It threw a RangeError before
-  // saveAzureKey() reached save(), so the key worked for that session and was
-  // silently gone on the next launch, with no error the athlete could see.
-  _neuralCache.clear();
+function recPlaying(){return !!_rec;}
+function recStop(){
+  _recTok++;const r=_rec;if(!r)return;
+  _rec=null;clearTimeout(r.t);
+  /* A few milliseconds of fade, because cutting a wave mid-swing is a click. */
+  try{const t=r.ac.currentTime;r.g.gain.setValueAtTime(1,t);r.g.gain.linearRampToValueAtTime(0.0001,t+0.03);
+    r.src.forEach(s=>{try{s.onended=null;s.stop(t+0.04);}catch(e){}});}catch(e){}
+  try{beatDuck(false);}catch(e){}
 }
-let _neuralAudio=null, _neuralTok=0;
-function _xmlEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
-function neuralSSML(text,cfg){
-  let inner=_xmlEsc(text);
-  // Only emit prosody attributes that are actually set — a filler like pitch="0st"
-  // or rate="0%" is an invalid value and makes Azure reject the whole SSML (0x80045003).
-  const _pitch=neuralPitchFor(cfg.pitch);
-  if(cfg.rate||_pitch){
-    const a=[];if(cfg.rate)a.push(`rate="${cfg.rate}"`);if(_pitch)a.push(`pitch="${_pitch}"`);
-    inner=`<prosody ${a.join(' ')}>${inner}</prosody>`;
-  }
-  if(cfg.style&&NEURAL_STYLE_VOICES.has(cfg.v)){inner=`<mstts:express-as style="${cfg.style}" styledegree="${cfg.deg||'1.5'}">${inner}</mstts:express-as>`;}
-  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="en-US"><voice name="${cfg.v}">${inner}</voice></speak>`;
+function _recClip(ac,x){
+  const p=x.e.ix.get(x.k),a=x.e.base+p[0];
+  return new Promise((res,rej)=>{
+    const d=ac.decodeAudioData(x.e.buf.slice(a,a+p[1]),res,rej);if(d&&d.then)d.then(res,rej);});
 }
-function stopSpeech(){
-  try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}
-  try{if(_neuralAudio){_neuralAudio.onended=null;_neuralAudio.onerror=null;_neuralAudio.onpause=null;_neuralAudio.pause();_neuralAudio=null;beatDuck(false);}}catch(e){}
+const _after=ms=>new Promise(r=>setTimeout(r,ms));
+async function recPlay(ac,segs,tok,onMiss){
+  let bufs=null;
+  try{
+    if(ac.state!=='running')await Promise.race([Promise.resolve(ac.resume()),_after(300)]);
+    if(ac.state!=='running')throw new Error('sound is not unlocked');
+    bufs=await Promise.all(segs.map(x=>_recClip(ac,x)));
+  }catch(e){if(tok===_recTok&&onMiss)onMiss();return;}
+  if(tok!==_recTok)return;
+  const g=ac.createGain();g.gain.value=1;g.connect(ac.destination);
+  const t0=ac.currentTime+0.01;let t=t0;
+  const src=bufs.map(b=>{const s=ac.createBufferSource();s.buffer=b;s.connect(g);s.start(t);t+=b.duration;return s;});
+  const r=_rec={ac,g,src,t:0};
+  const end=()=>{if(_rec!==r)return;_rec=null;clearTimeout(r.t);try{beatDuck(false);}catch(e){}};
+  src[src.length-1].onended=end;
+  r.t=setTimeout(end,(t-t0)*1000+600);   // if onended never fires, the music still comes back up
+  try{beatDuck(true);}catch(e){}
 }
-function _neuralPlay(url){
-  const a=new Audio(url);_neuralAudio=a;let ducked=true;beatDuck(true);
-  const release=()=>{if(ducked){ducked=false;beatDuck(false);}};
-  a.onended=release;a.onerror=release;a.onpause=release;
-  a.play().catch(()=>{release();});
-}
-/* Lazy-load Microsoft's Speech SDK (browser bundle) once. We use the SDK rather
-   than the REST endpoint because the REST TTS endpoint is server-to-server only
-   and browsers are blocked by CORS; the SDK talks over a WebSocket instead. The
-   script is loaded from Microsoft's CDN on first use (neural voices need a
-   connection anyway) and cached by the browser thereafter. */
-const SPEECH_SDK_URL='https://aka.ms/csspeech/jsbrowserpackageraw';
-let _sdkPromise=null;
-/* A <script> whose request HANGS rather than fails fires neither onload nor
-   onerror — the same "associates then never answers" case (gym wifi, captive
-   portal, dead hotspot) that sw.js already races page navigation against a
-   timer for, and that fetchWithTimeout() exists for everywhere else in this
-   file. Without a bound here the promise never settles, so _sdkSynthesize()
-   never settles, so neuralSpeak()'s .catch never runs and onFail() — the
-   device-voice fallback — never fires. The coach goes SILENT mid-session,
-   and because _sdkPromise is memoised it stays silent for every later cue
-   too. Rejecting on a timer (and clearing _sdkPromise, exactly as the
-   onerror path already does) turns a permanent silence into one late cue
-   and a working fallback. */
-const SPEECH_SDK_TIMEOUT_MS=15000;
-function loadSpeechSDK(ms){
-  if(window.SpeechSDK)return Promise.resolve(window.SpeechSDK);
-  if(_sdkPromise)return _sdkPromise;
-  _sdkPromise=new Promise((resolve,reject)=>{
-    let done=false;
-    const finish=fn=>(...a)=>{if(done)return;done=true;clearTimeout(timer);fn(...a);};
-    const ok=finish(resolve), bad=finish(e=>{_sdkPromise=null;reject(e);});
-    const timer=setTimeout(()=>bad(new Error('SDK load timed out')),ms||SPEECH_SDK_TIMEOUT_MS);
-    try{
-      const sc=document.createElement('script');sc.src=SPEECH_SDK_URL;sc.async=true;
-      sc.onload=()=>{ window.SpeechSDK?ok(window.SpeechSDK):bad(new Error('SDK missing after load')); };
-      sc.onerror=()=>{ bad(new Error('SDK load failed')); };
-      document.head.appendChild(sc);
-    }catch(e){bad(e);}
-  });
-  return _sdkPromise;
-}
-/* Synthesize one utterance via the SDK → mp3 bytes (ArrayBuffer).
-   speakSsmlAsync() talks over a WebSocket, and a socket that stalls rather
-   than errors calls NEITHER callback — same silent-coach outcome as an
-   unbounded SDK load, so it needs its own bound for the same reason. One
-   utterance is a short job; 10s is generous for it and still far below the
-   point where a late cue is worth anything in a live session. */
-const SPEECH_SYNTH_TIMEOUT_MS=10000;
-function _sdkSynthesize(ssml,cfg,ms){
-  return loadSpeechSDK().then(SDK=>new Promise((resolve,reject)=>{
-    const s=STATE.settings;
-    let synth;
-    try{
-      /* Normalise HERE, at the one place the region is actually spent, not
-         only where it is typed. An install that stored "east us" before
-         setAzureRegion() learned to strip interior spaces still carries it,
-         and .trim() alone does nothing for the space in the middle — so the
-         write-path fix on its own would leave every existing athlete broken
-         with an opaque WebSocket error. */
-      const conf=SDK.SpeechConfig.fromSubscription(s.azureKey,_azRegionNorm(s.azureRegion)||'eastus');
-      conf.speechSynthesisOutputFormat=SDK.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3;
-      synth=new SDK.SpeechSynthesizer(conf,null);   // null audioConfig → no auto-play; bytes in result.audioData
-    }catch(e){return reject(e);}
-    let done=false;
-    const settle=fn=>(...a)=>{if(done)return;done=true;clearTimeout(timer);fn(...a);};
-    const ok=settle(resolve), bad=settle(reject);
-    const timer=setTimeout(()=>{try{synth.close();}catch(e){}bad(new Error('synth timed out'));},ms||SPEECH_SYNTH_TIMEOUT_MS);
-    synth.speakSsmlAsync(ssml,
-      res=>{ try{synth.close();}catch(e){}
-        if(res&&res.reason===SDK.ResultReason.SynthesizingAudioCompleted&&res.audioData&&res.audioData.byteLength){ok(res.audioData);return;}
-        // Failure — pull the richest detail Azure gives us (auth / region / connection).
-        let detail=(res&&res.errorDetails)||'';
-        try{if(SDK.SpeechSynthesisCancellationDetails&&res){const cd=SDK.SpeechSynthesisCancellationDetails.fromResult(res);
-          if(cd)detail=[cd.ErrorCode!=null?('code '+cd.ErrorCode):'',cd.errorDetails||detail].filter(Boolean).join(' · ');}}catch(e){}
-        bad(new Error(detail||('reason '+(res&&res.reason))||'synth failed')); },
-      err=>{ try{synth.close();}catch(e){} bad(err&&(err.message||err.errorDetails)?err:new Error(String(err||'synth error'))); });
-  }));
-}
-/* Fire-and-forget neural speak. Returns true if it will handle the utterance
-   (so the caller doesn't also device-speak); on async failure it falls back to
-   the device voice itself via onFail. */
-function neuralSpeak(text,persona,onFail){
-  if(!neuralAvailable())return false;
-  const cfg=neuralCfgFor(persona);
-  const key=cfg.v+'|'+(cfg.style||'')+'|'+(cfg.deg||'')+'|'+(cfg.rate||'')+'|'+(cfg.pitch||'')+'|'+text;
-  stopSpeech();
-  const tok=++_neuralTok;
-  const cached=_neuralCache.get(key);
-  if(cached){_neuralPlay(cached);return true;}
-  _sdkSynthesize(neuralSSML(text,cfg),cfg)
-    .then(buf=>{const u=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));_neuralCacheSet(key,u);
-      /* A SUCCESS RESETS THE STRIKES. Three transient failures in a whole
-         session — a short signal drop on the drive in — would otherwise leave
-         "the premium voice is not answering" on Settings for the rest of the
-         day while every line since had played: a note about a state that is
-         no longer true. The count is consecutive failures, not lifetime ones. */
-      _neuralFails=0;_neuralFailMsg='';
-      if(tok===_neuralTok)_neuralPlay(u);})   // only play if not superseded
-    .catch(err=>{const m=String((err&&(err.message||err.errorDetails))||err||'');
-      try{console.warn('neural TTS failed, using device voice',m);}catch(e){}
-      _neuralFails++;_neuralFailMsg=m;
-      if(tok===_neuralTok&&typeof onFail==='function')onFail();});
+/* Say a line in the coach's own recording. True when it has taken the line on, and
+   then onMiss() is the promise that the line is still said if it cannot be. */
+function recSpeak(text,p,onMiss,waitMs){
+  if(!p||!voiceHas(p.id)||!String(text||'').trim())return false;
+  const ac=audioCtx();if(!ac||typeof ac.decodeAudioData!=='function')return false;
+  const key=_vNow,who=[p.id],alt=voiceStandIn(p.id,key);if(alt)who.push(alt);
+  const sets=who.map(id=>voicePacksFor(id,key));
+  /* One voice for the whole line when one can say it all; only then a shared one. */
+  if(alt)sets.push(sets[0].concat(sets[1]));
+  const plan=()=>{for(const s of sets){const x=voiceSegs(text,s);if(x)return x;}return null;};
+  const open=()=>sets.reduce((a,s)=>a.concat(s),[]).filter(e=>!e.ix&&!e.bad);
+  const now=plan();
+  if(!now&&!open().length)return false;
+  stopSpeech();const tok=_recTok;
+  if(now){recPlay(ac,now,tok,onMiss);return true;}
+  (async()=>{
+    await Promise.race([Promise.all(open().map(e=>e.wait)),_after(waitMs||REC_WAIT_MS)]);
+    if(tok!==_recTok)return;                       // a newer line has replaced this one
+    const x=plan();if(x)recPlay(ac,x,tok,onMiss);else if(onMiss)onMiss();
+  })();
   return true;
 }
-/* Synthesize once and stash in the session cache WITHOUT playing. */
-function _neuralCachePut(text,cfg){
-  const key=cfg.v+'|'+(cfg.style||'')+'|'+(cfg.deg||'')+'|'+(cfg.rate||'')+'|'+(cfg.pitch||'')+'|'+text;
-  if(_neuralCache.has(key))return Promise.resolve();
-  return _sdkSynthesize(neuralSSML(text,cfg),cfg)
-    .then(buf=>{_neuralCacheSet(key,URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'})));})
-    .catch(()=>{});
+/* The lines of a shared pool this coach has a recording of. A coach whose
+   recordings are not here yet keeps to its own lines, which are asked for first;
+   one whose file cannot be had speaks in the phone's voice and may say anything. */
+function recOnly(p,list){
+  if(!p||!voiceHas(p.id))return list;
+  const e=voicePack(p.id,'s');
+  return e.bad?list:e.ix?list.filter(t=>e.ix.has(t)):[];
 }
-/* Warm the neural engine so the FIRST flow (usually the warm-up) doesn't eat the
-   Azure cold-start: preload the SDK, open the WebSocket with the first synth, and
-   pre-cache the rapid countdown tokens. Without this, warm-up's tight 3-2-1 cadence
-   loses the token race or trips the async fallback to the robotic device voice. */
-let _neuralWarmed=false;
-function neuralPrewarm(){
-  if(_neuralWarmed||!neuralReady())return;_neuralWarmed=true;
-  try{
-    const p=(typeof currentPersona==='function')?currentPersona():null;
-    const cfg=neuralCfgFor(p);
-    // sequential: the first call opens the socket, the rest cache the countdown words
-    ['1','2','3','Five seconds.','Three. Two. One.','Get ready.']
-      .reduce((chain,t)=>chain.then(()=>_neuralCachePut(t,cfg)),Promise.resolve());
-  }catch(e){_neuralWarmed=false;}
+/* ---- the Microsoft voice is gone (v560) ---------------------------------
+   Its switch, key and region are deleted wherever this phone still holds them: the
+   saved state, a restored backup, and the one-step-back copies, which are whole
+   copies of the state with the key in plain text. */
+function dropOldVoice(s){
+  let had=false;
+  if(s&&typeof s==='object')['neuralOn','azureKey','azureRegion'].forEach(k=>{
+    if(Object.prototype.hasOwnProperty.call(s,k)){had=true;delete s[k];}});
+  return had;
+}
+let _hadOldVoice=false;
+function scrubOldVoice(){
+  [PREIMPORT_KEY,CROSSTAB_KEY,ERASED_KEY].forEach(k=>{try{
+    const was=localStorage.getItem(k);if(!was||!/"(neuralOn|azureKey|azureRegion)"/.test(was))return;
+    const o=_jsonSafe(was),s=k===ERASED_KEY?(o&&o.state):o;
+    if(dropOldVoice(s&&s.settings))localStorage.setItem(k,JSON.stringify(o));
+  }catch(e){}});
+}
+/* VOICE_CAST:BEGIN — written by tools/voice-cast.mjs from the files in voice/; never edit by hand */
+const VOICE_ORDER=["drill","armydrill","mastersgt","topcoach","femdrill","britmajor","marine","navy","swat","ultra","hype","boxing","spartan","coach","british","sensei","crossfit","viking","mission","cheer","robot","relentless","seal","gunny","ranger","greenberet","canarmy","airborne","engineer","mp","sniper","swattrainer","iron","track","kru","wrestle","flow","responder","commando","gymbro","strongman","endurance","dance","bushido"],VOICE_WOMEN=["femdrill","mission","cheer","robot","canarmy","airborne","mp","sniper","swattrainer","track","kru","flow","responder","endurance","dance"],VOICE_SOUND={"drill":"am_onyx+am_fenrir","armydrill":"am_fenrir","mastersgt":"am_onyx","topcoach":"am_michael","femdrill":"af_kore","britmajor":"bm_lewis","marine":"am_adam","navy":"bm_daniel","swat":"am_echo","ultra":"am_puck+am_fenrir","hype":"am_liam","boxing":"im_nicola","spartan":"am_onyx+am_michael","coach":"am_michael+am_echo","british":"bm_george","sensei":"bm_fable","crossfit":"am_eric","viking":"am_fenrir+bm_lewis","mission":"af_alloy","cheer":"af_heart","robot":"af_river","relentless":"am_fenrir+am_michael","seal":"em_alex","gunny":"am_onyx+am_puck","ranger":"pm_alex","greenberet":"bm_george+am_onyx","canarmy":"bf_emma","airborne":"af_aoede","engineer":"hm_omega","mp":"af_sarah","sniper":"af_nicole","swattrainer":"ef_dora","iron":"am_onyx+jm_kumo","track":"pf_dora","kru":"hf_alpha","wrestle":"am_echo+am_adam","flow":"bf_lily","responder":"af_nova","commando":"hm_psi","gymbro":"am_puck","strongman":"am_adam+am_onyx","endurance":"bf_isabella","dance":"af_bella","bushido":"jm_kumo"},VOICE_COVER={"f-1dts3j9":"4021010180","f-1eyva9n":"4006000054","f-1fve2lq":"2000a040808","f-1ngsczz":"480028082","f-1s1bat1":"800008600a0","f-1xwxc4x":"50220000042","f-1yk30s0":"80017008","f-giiqnv":"440062002","f-jmtx39":"100200400a1","f-l0brh6":"20004040901","f-mp9ifc":"140844020","f-n1v20w":"80210c00140","f-oajici":"c0100080104","f-r3rqbp":"442020028","f-rge0yy":"28800002a0","f-tem6cw":"40d10008","f-uc016":"8044900200","f-zn0ekk":"20180460000","x-abroll":"2c98000","x-abrollstand":"20800024a20","x-archerpushup":"10000040c0c","x-asiansquat":"94808001000","x-atomicpushup":"41008060240","x-bearcrawl":"8100080c080","x-bearhold":"80504840","x-benchdip":"2200040286","x-bicycle":"1284000881","x-bike":"8820400122","x-birddog":"100150250","x-boxpistol":"28087400","x-broadjump":"a040410040","x-btbalance":"26001084","x-btpushup":"80004300140","x-btsideplank":"200000b0418","x-btsquat":"10300804180","x-bulgarian":"42104010084","x-burpee":"80086080400","x-burpeetuck":"aa14008000","x-buttkick":"204024a080","x-calfraise":"a0002000c4","x-chinup":"1640044000","x-closepushup":"2c02804000","x-copenhagen":"a204040802","x-cossack":"81002001208","x-count8":"9002052","x-crabwalk":"48002020022","x-crossclimber":"20021a200","x-crunch":"80e03800","x-dbbench":"802b000104","x-dbcarry":"440050801","x-dbcp":"84090080200","x-dbcurl":"400008047","x-dbdevil":"1281c00","x-dbfloor":"210400818","x-dbgoblet":"a20000000e0","x-dblunge":"82000018203","x-dbmanmaker":"1000006300c","x-dbpallof":"8202408102","x-dbpress":"900b00008","x-dbrdl":"410a304000","x-dbrenegade":"84060008001","x-dbrow":"c0010085","x-dbthruster":"60804300000","x-dbtwist":"44203110000","x-deadbug":"80212084000","x-deadhang":"4684000200","x-declinepushup":"1054000024","x-diamondpushup":"a500210002","x-dipknee":"a1004000012","x-dips":"8818030100","x-dragonflag":"4089028100","x-dragonflagfull":"12124002200","x-elevatedpike":"4841600400","x-extplank":"8000040181c","x-fastfeet":"1600002021","x-fistpushup":"20004380001","x-flutter":"4818a01000","x-glutebridge":"20000620082","x-halfburpee":"508802008","x-hanglegraise":"3002804820","x-heeltouch":"16000082010","x-highknees":"14200504000","x-hindupushup":"15200000201","x-hiplift":"50011412000","x-hipthrust":"8002105200","x-hollow":"3100020026","x-hollowflutter":"c029020","x-hollowrock":"2048084a0","x-hspushup":"10028001805","x-inchworm":"4844a0000","x-inclinepushup":"90080081220","x-invertedrow":"80010940c0","x-invertedrowelev":"4080880824","x-isoclimber":"21008811","x-jumpingjack":"80404100818","x-jumpsquat":"20480008401","x-kbcarry":"1622000040","x-kbcp":"84040880c","x-kbfigure8":"8060108005","x-kbgoblet":"20088002108","x-kbhalo":"42101000124","x-kbheli":"882940000","x-kbhighpull":"40080028210","x-kblunge":"c0000810210","x-kbrdl":"100300486","x-kbrenegade":"4408400402","x-kbrow":"20884410008","x-kbsnatch":"200440602","x-kbsuitcase":"40004a00600","x-kbswing":"40100024480","x-kbtgu":"2008002c800","x-kbthruster":"2910800004","x-kbwindmill":"1802040c000","x-kneekick":"88021810000","x-kneeplank":"4020202900","x-kneepushup":"10c00810108","x-kneeraise":"44811002400","x-kneeside":"40845000081","x-kneetoelbow":"a0120200010","x-latshuffle":"28008104010","x-legcircle":"88a0041040","x-legraise":"12800100181","x-longplank":"8400485008","x-lsit":"82420001088","x-march":"24020080801","x-marchplace":"81003000280","x-mbchop":"90400280040","x-mbsitup":"8440109001","x-mbslam":"140852000","x-mbtwist":"2400042003","x-mountainclimber":"900d0040001","x-negpullup":"9100800109","x-nordic":"11490088000","x-pikepushup":"84000109080","x-pistol":"14011100048","x-plank":"60a80140000","x-plankjack":"4a20000880","x-plankleg":"c0300b00","x-plankrot":"84203c000","x-planktap":"42140880000","x-plegraise":"200081c1200","x-ppushup":"2000133","x-pseudoplanche":"40810800012","x-pullup":"62480040800","x-pushup":"20484480","x-quickpunch":"4000884120","x-revcrunch":"4008313000","x-reverselunge":"7004082","x-reverseplank":"60000108110","x-ropeplank":"808004040c","x-ropeslam":"1022000049","x-ropewave":"c1002010010","x-ruck":"4100008c4","x-ruckcarry":"104220201","x-ruckgm":"8804804200","x-rucksquat":"20020281002","x-ruckstepup":"9841000120","x-rushes":"6220002080","x-russiantwist":"2101000512","x-sbagdrag":"c000000c021","x-sbaglift":"8009010000c","x-sbagshuttle":"140018063","x-sbhamcurl":"82000341002","x-sbrollout":"401200106","x-sbstir":"5080108400","x-scappull":"20004012182","x-scissors":"1300200024","x-sealjack":"10007440000","x-seatedtwist":"22200800440","x-shadowbox":"28050100008","x-sidedip":"10009412208","x-sideplank":"8000108412","x-sideplankreach":"8c40200040","x-singlebridge":"a0000412082","x-singlecalf":"3028000206","x-sissysquat":"20009150000","x-sitthrust":"40275000","x-situp":"200011a0050","x-situptwist":"20020104011","x-skater":"1004021601","x-skaterground":"2000122024","x-skip":"30018001080","x-slrdl":"14024000050","x-spidermanpushup":"8234040100","x-splitjump":"90000081890","x-splitsquat":"120080051","x-sprawl":"404004000d","x-sprint":"20424000204","x-squat":"64002002002","x-squatjack":"31400640","x-squatthrust":"2004a208001","x-standingoblique":"890008818","x-steadyrun":"4080108408","x-superman":"2020a402400","x-superpushup":"11040014001","x-swimmer":"10400001604","x-tablerow":"1892020008","x-tempopushup":"22060004010","x-toetouch":"18808008002","x-towelrow":"14420001800","x-tuckhollow":"16044200400","x-tuckjump":"45150000020","x-tucklsit":"40281040044","x-tuckvup":"402000901c0","x-typewriter":"c128080","x-vertcrunch":"40404800488","x-vsit":"1081000019","x-vup":"61342","x-walkinglunge":"80081000509","x-wallhandstand":"20000480448","x-wallsit":"2250008810","x-wallwalk":"20280082001","x-warriorthree":"70020003","x-weightedtwist":"1802c80100","x-widepullup":"22004800304","x-windshield":"84832"};
+/* VOICE_CAST:END */
+function stopSpeech(){
+  recStop();
+  try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}
 }
 function resolveVoice(){
   if(!COACH_VOICES.length)return null;
@@ -13587,7 +13528,6 @@ function pickDeepVoice(){
   return pool.find(x=>x.name&&!female.test(x.name))||pool[0];
 }
 function primeVoice(){
-  try{neuralPrewarm();}catch(e){}   // warm Azure every call (self-guards); handles a key added after first prime
   if(_voicePrimed)return;_voicePrimed=true;
   try{loadCoachVoices();if('speechSynthesis'in window&&!COACH_VOICES.length){speechSynthesis.onvoiceschanged=loadCoachVoices;}}catch(e){}
 }
@@ -13595,12 +13535,12 @@ function coachSpeak(text,force){
   try{
     if(!force&&STATE.settings.voice===false)return false;
     const p=(typeof currentPersona==='function')?currentPersona():null;
-    // Premium neural voice first (online + key); it falls back to device on failure.
-    if(neuralSpeak(text,p,()=>_deviceSpeak(text,p)))return true;
+    // The coach's own recording first; the phone's voice when there is none.
+    if(recSpeak(text,p,()=>_deviceSpeak(text,p)))return true;
     return _deviceSpeak(text,p);
   }catch(e){return false;}
 }
-/* Built-in device (Web Speech) coaching — the offline / no-key path. */
+/* The phone's own voice — what speaks when a line has no recording. */
 /* PUT THE VOICE ON THE UTTERANCE, AND ITS LANGUAGE WITH IT (v535).
    Every utterance was stamped lang='en-US' and then handed a voice. Chrome on
    Android picks the engine voice by the utterance's LANGUAGE and does not
@@ -13622,6 +13562,7 @@ function _deviceSpeak(text,p){
     if(!('speechSynthesis'in window))return false;
     if(!COACH_VOICES.length)loadCoachVoices();
     if(p===undefined)p=(typeof currentPersona==='function')?currentPersona():null;
+    recStop();
     const synth=speechSynthesis;synth.cancel();
     const u=new SpeechSynthesisUtterance(String(text||''));
     u.lang='en-US';u.volume=1;
@@ -13655,15 +13596,17 @@ function speakExerciseCues(exId){
   const ex=EX[exId];if(!ex)return;primeVoice();
   coachSpeak(`${ex.name}. ${ex.cues.join('. ')}.`,true);
 }
-function testVoice(){primeVoice();coachSpeak("Core Forge voice coach, ready. Brace your core, and let's get to work.",true);}
-function sampleVoice(){primeVoice();coachSpeak("Brace your core. Deep and steady. Let's work.",true);}
+let _pvOpen=false;   // the backup-voice panel stays as it was left when a tap redraws Settings
+/* Both play the BACKUP voice: the controls beside them change nothing else. */
+function testVoice(){primeVoice();_deviceSpeak("Core Forge voice coach, ready. Brace your core, and let's get to work.");}
+function sampleVoice(){primeVoice();_deviceSpeak("Brace your core. Deep and steady. Let's work.");}
 
 /* ============================ DAILY ADVISOR — Sergeant Forge ============================
    A one-tap MORNING AUDIO BRIEFING. Tap the advisor button and Sarge walks you, in full
    natural voice, through the whole day: your transformation mission, today's warm-up and
    workout, your calories, protein, meals and water goal — then hands you off to the guided
-   session where he coaches every rep. Uses the premium Azure neural voice when a key is
-   present; falls back to the on-device voice so the brief still speaks offline / key-free. */
+   session where he coaches every rep. It is built from
+   today's own numbers, so it cannot be recorded ahead: it speaks in the phone's voice. */
 const ADVISOR={id:'advisor',name:'Sergeant Forge',short:'Sarge',emoji:'🎖️',pitch:0.62,rate:0.98,hint:['brian','guy','david','male']};
 let BRIEF=null;   // {segs,i,stop,playing,done,audio,_devTimer}
 
@@ -13908,34 +13851,13 @@ function briefSegments(){
 
 /* ---- Audio: speak the segments in order, awaiting each utterance ----
    A generation counter (_briefGen) invalidates any in-flight synth/loop the
-   moment the brief is stopped or replayed, so a late-resolving Azure request
-   from an old run can never play over (or after) a newer one. */
+   moment the brief is stopped or replayed, so a late
+   line from an old run can never play over (or after) a newer one. */
 let _briefGen=0;
 function _briefLive(gen){return !!(BRIEF&&!BRIEF.stop&&gen===_briefGen);}
 function briefSpeakLine(text,gen){
   return new Promise(resolve=>{
     if(!_briefLive(gen))return resolve();
-    if(neuralAvailable()){
-      const cfg=neuralCfgFor(ADVISOR);
-      const key=cfg.v+'|'+(cfg.style||'')+'|'+(cfg.deg||'')+'|'+(cfg.rate||'')+'|'+(cfg.pitch||'')+'|'+text;
-      const play=url=>{
-        if(!_briefLive(gen))return resolve();
-        try{const a=new Audio(url);BRIEF.audio=a;try{beatDuck(true);}catch(e){}
-          const clear=()=>{try{beatDuck(false);}catch(e){}a.onended=null;a.onerror=null;if(BRIEF&&BRIEF.audio===a)BRIEF.audio=null;};
-          const done=()=>{clear();resolve();};
-          a.onended=done;a.onerror=done;
-          // If the browser blocks autoplay (first audio outside a gesture, e.g. iOS),
-          // fall back to the device voice instead of silently skipping the line.
-          a.play().catch(()=>{clear();if(_briefLive(gen))_briefDeviceSpeak(text,resolve,gen);else resolve();});
-        }catch(e){resolve();}
-      };
-      const cached=_neuralCache.get(key);
-      if(cached)return play(cached);
-      _sdkSynthesize(neuralSSML(text,cfg),cfg)
-        .then(buf=>{const u=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));_neuralCacheSet(key,u);if(_briefLive(gen))play(u);else resolve();})
-        .catch(()=>{if(_briefLive(gen))_briefDeviceSpeak(text,resolve,gen);else resolve();});
-      return;
-    }
     _briefDeviceSpeak(text,resolve,gen);
   });
 }
@@ -13944,6 +13866,7 @@ function _briefDeviceSpeak(text,resolve,gen){
     if(gen!=null&&!_briefLive(gen))return resolve();
     if(!('speechSynthesis'in window))return resolve();
     if(!COACH_VOICES.length)loadCoachVoices();
+    recStop();
     const synth=speechSynthesis;synth.cancel();
     const u=new SpeechSynthesisUtterance(String(text||''));
     u.lang='en-US';u.volume=1;
@@ -14008,7 +13931,7 @@ function briefSheetHTML(segs){
       <div class="tiny muted">${ADVISOR.name} · your coach${d?' · '+d:''}</div>
     </div>
     <button class="btn primary" id="briefPlayBtn" onclick="briefPlay(0)" style="margin:8px 0 4px;font-size:16px;padding:15px">▶ Play briefing</button>
-    <div class="tiny muted" style="text-align:center;margin-bottom:12px">${neuralReady()?'Premium voice on.':'Speaking in your device voice — add an Azure key in Settings for the premium natural voice.'}</div>
+    <div class="tiny muted" style="text-align:center;margin-bottom:12px">Speaking in this phone’s own voice.</div>
     <div class="brieflist">
       ${segs.map((s,i)=>`<div class="briefseg" id="brief-seg-${i}">
         <div class="bs-ic">${s.icon}</div>
@@ -14022,7 +13945,7 @@ function briefSheetHTML(segs){
 }
 function openBrief(){
   try{haptic(12);}catch(e){}
-  primeVoice();   // unlock audio + warm the neural engine on this gesture
+  primeVoice();   // unlock audio on this gesture
   const segs=briefSegments();
   BRIEF={segs,i:-1,stop:false,playing:false,done:false,audio:null};
   openSheet(briefSheetHTML(segs));
@@ -14232,17 +14155,17 @@ function voiceCheckHTML(){
      until the list happened to be loaded — which is exactly the state an
      athlete is in when they open Settings to ask why. */
   if(d.forced)return `<div class="note warn" style="margin:8px 0">
-    <b>Every coach is using one voice.</b> You have picked <b>${_ve(d.forced)}</b> above, and a picked voice overrides all ${d.coaches} coaches — so they all sound the same person however often Auto switches.
-    <div class="btnrow" style="margin-top:8px"><button class="btn sm primary" onclick="setCoachVoice('')">Give each coach its own voice</button></div></div>`;
+    <b>Every coach has the same backup voice.</b> You have picked <b>${_ve(d.forced)}</b> above, so a line with no recording is said in that one voice whoever is coaching. The recorded coaches are not changed by it.
+    <div class="btnrow" style="margin-top:8px"><button class="btn sm primary" onclick="setCoachVoice('')">Share out this phone’s voices</button></div></div>`;
   if(!d.all)return _voiceCheckedEmpty
     ? `<div class="note warn" style="margin:8px 0">
-    <b>This phone handed over no voice list.</b> It can still speak — you hear the coach — but the browser is not naming the voices it has, so there is nothing to choose from and every coach shares the one default.
+    <b>This phone handed over no voice list.</b> It can still speak a line that has no recording, but the browser is not naming the voices it has, so there is nothing to choose from and every coach shares the one default. The recorded coaches do not need it.
     <div class="tiny" style="margin-top:6px">On Android that is usually voice data that was never downloaded: phone Settings → search <b>text to speech</b> → the <b>gear</b> beside the engine name → <b>Install voice data</b> → English. On iPhone: Settings → Accessibility → Spoken Content → Voices. Then tap Voice check again.</div></div>`
     : `<div class="tiny muted" style="margin-top:6px">Tap <b>▶ Test voice</b> once to let this phone load its voices, then check back.</div>`;
   if(d.distinct<=1)return `<div class="note warn" style="margin:8px 0">
-    <b>This phone only offers ${d.en} English voice${d.en===1?'':'s'}</b>, so all ${d.coaches} coaches have to share ${d.distinct===1?'it':'what there is'}. The words and the delivery still change with each coach; the voice cannot.
-    <div class="tiny" style="margin-top:6px">More voices usually arrive with the system text-to-speech pack — on Android, Settings → Accessibility → Text-to-speech; on iPhone, Settings → Accessibility → Spoken Content → Voices. Or turn on <b>Premium AI voices</b> below, which gives every coach a genuinely different voice.</div></div>`;
-  return `<div class="note ok" style="margin:8px 0"><b>${d.distinct} different voices</b> in use across ${d.coaches} coaches, from the ${d.en} this phone offers.</div>`;
+    <b>This phone only offers ${d.en} English voice${d.en===1?'':'s'}</b>, so all ${d.coaches} coaches share ${d.distinct===1?'it':'what there is'} as their backup. The recorded coaches keep their own voices.
+    <div class="tiny" style="margin-top:6px">More voices usually arrive with the system text-to-speech pack — on Android, Settings → Accessibility → Text-to-speech; on iPhone, Settings → Accessibility → Spoken Content → Voices.</div></div>`;
+  return `<div class="note ok" style="margin:8px 0"><b>This phone offers ${plural(d.en,'backup voice')}</b>, and the coaches share ${d.distinct===d.en?'them':d.distinct+' of them'} for a line that has no recording.</div>`;
 }
 function runVoiceCheck(){
   const had=voicePoolCount(), t0=Date.now();
@@ -14259,7 +14182,7 @@ function runVoiceCheck(){
     _voiceCheckedEmpty=!(COACH_VOICES||[]).length;
     try{if($('#v-guide')&&$('#v-guide').classList.contains('active'))renderGuide();}catch(e){}
     /* The toast reports the MEASUREMENT, not the tap. */
-    toast(now?('Voice check: '+plural(now,'voice')+' for your coaches'+(now>had?' \u2014 '+(now-had)+' new':'')):'Voice check: this phone gave no voice list',3000);
+    toast(now?('Voice check: '+plural(now,'voice')+' on this phone for the backup'+(now>had?' \u2014 '+(now-had)+' new':'')):'Voice check: this phone gave no voice list for the backup',3000);
   };
   const tick=()=>{
     if(_rawVoiceCount()||Date.now()-t0>=VOICE_WAIT_MS){finish();return;}
@@ -14303,7 +14226,7 @@ function voiceOptionsHTML(){
   const en=COACH_VOICES.filter(v=>/^en/i.test(v.lang));
   const list=en.length?en:COACH_VOICES;
   const sel=STATE.settings.voiceName||'';
-  return '<option value="">Auto — deepest available</option>'+
+  return '<option value="">Auto — share out this phone’s voices</option>'+
     list.map(v=>`<option value="${_ve(v.name)}"${v.name===sel?' selected':''}>${_ve(v.name)} · ${_ve(v.lang)}${_ve(voiceSexSuffix(v))}</option>`).join('');
 }
 function setCoachVoice(name){STATE.settings.voiceName=name||'';COACH_V=resolveVoice();save();testVoice();}
@@ -14320,7 +14243,7 @@ function coachVoiceRowsHTML(){
     return `<div class="row" style="align-items:center;gap:8px;padding:5px 0" data-cv="${_ve(c.id)}">
       <span style="flex:none">${_ve(c.emoji||'🎙️')}</span>
       <span class="sm" style="flex:1 1 96px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_ve(c.name)}</span>
-      <select aria-label="Voice for ${_ve(c.name)}" onchange="setCoachOwnVoice('${_ve(c.id)}',this.value)" style="flex:1 1 130px;min-width:0;padding:8px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line);font-size:13px">${opts}</select>
+      <select aria-label="Backup voice for ${_ve(c.name)}" onchange="setCoachOwnVoice('${_ve(c.id)}',this.value)" style="flex:1 1 130px;min-width:0;padding:8px;border-radius:10px;background:var(--card2);color:var(--ink);border:1px solid var(--line);font-size:13px">${opts}</select>
     </div>`;
   }).join('');
 }
@@ -14330,8 +14253,8 @@ function coachVoiceResetHTML(){
   return `<div class="btnrow" style="margin-bottom:6px"><button class="btn sm ghost" onclick="clearCoachVoices()">↺ Put every coach back on Auto (${n} set)</button></div>`;
 }
 function coachVoiceSheetHTML(){
-  return `<h3>🎙️ A voice for each coach</h3>
-    <div class="tiny muted" style="margin-bottom:8px">Pick the voice you want for one coach — that coach speaks a sample straight away, so you can hear it before you keep it. Every coach left on <b>Auto</b> keeps the voice the app spreads across the cast. A choice here beats the single voice in Settings, so one coach can sound different from the rest.</div>
+  return `<h3>🎙️ A backup voice for each coach</h3>
+    <div class="tiny muted" style="margin-bottom:8px">These are this phone’s own voices, for a line that has no recording. Pick one for a coach and that coach speaks a sample straight away. Every coach left on <b>Auto</b> keeps the one the app shared out. A choice here beats the single backup in Settings. The recorded coaches are not changed.</div>
     <div id="cvReset">${coachVoiceResetHTML()}</div>
     <div id="cvRows">${coachVoiceRowsHTML()}</div>
     <div class="btnrow" style="margin-top:10px"><button class="btn" onclick="closeSheet()">Done</button></div>`;
@@ -14345,166 +14268,11 @@ function renderCoachVoiceSheet(){
     const b=$('#cvReset');if(b)b.innerHTML=coachVoiceResetHTML();
   }catch(e){}
 }
-/* ===== Premium neural-voice settings ===== */
-function toggleNeural(){
-  STATE.settings.neuralOn=!STATE.settings.neuralOn;save();
-  if(TAB==='guide')renderGuide();
-  if(STATE.settings.neuralOn){
-    if(!STATE.settings.azureKey){toast&&toast('Add your Azure key below to use premium voices');}
-    else testNeural();
-  }
-}
-let _editKey=false;   // transient: are we editing the (already-saved) key?
-/* Save a key from the edit field. An empty value does NOT wipe an existing key
-   (use Remove for that) — this prevents an accidental blur/clear from deleting it. */
-function saveAzureKey(v){
-  v=(v||'').trim();
-  if(v){STATE.settings.azureKey=v;_neuralCacheClear();}
-  _editKey=false;save();
-  if(TAB==='guide')renderGuide();
-  if(v&&STATE.settings.neuralOn)testNeural();
-}
-function editAzureKey(){_editKey=true;if(TAB==='guide')renderGuide();}
-/* THE SAME GUARD ITS TWIN ALREADY HAD. The Gemini key was cleared by a bare
-   `setFoodAiKey('')` on a chip sitting a few pixels from the password field,
-   with no confirm and a toast reading "Cleared" — while clearAzureKey(), the
-   other half of the same pair, asked first.
-
-   Both are DEVICE credentials: exportData() strips them on purpose, so a
-   backup holds no opinion about either and a restore cannot undo the tap.
-   That is precisely why this one needs asking, and why both confirms now say
-   so — an athlete who thinks "I have a backup" is wrong about this one field
-   and nothing on screen used to tell them. */
+/* ASK FIRST. The key is a DEVICE credential: exportData() strips it on purpose,
+   so a backup holds no opinion about it and a restore cannot undo the tap. */
 function clearFoodAiKey(){
   if(typeof confirm==='function'&&!confirm('Remove your saved Gemini key? A key is never written into a backup, so a restore cannot bring it back — you would have to issue a new one from Google AI Studio. Photo and screenshot food import stops working until you do.'))return;
   setFoodAiKey('');
-}
-function clearAzureKey(){
-  if(typeof confirm==='function'&&!confirm('Remove your saved Azure key? A key is never written into a backup, so a restore cannot bring it back — you would have to copy it from the Azure portal again. Premium voices fall back to the device voices until you do.'))return;
-  STATE.settings.azureKey='';_neuralCacheClear();_editKey=false;save();
-  toast&&toast('Azure key removed');
-  if(TAB==='guide')renderGuide();
-}
-/* The Azure portal shows the Location as "East US", and an athlete copying it
-   verbatim used to store "east us" — a region that does not exist, whose only
-   symptom is an opaque WebSocket failure from deep inside the SDK. An Azure
-   region id IS the display name lowercased with the spaces removed, so this is
-   a deterministic normalisation, not a guess: strip ALL whitespace, not just
-   the ends. `.trim()` alone left the interior space untouched, which is the
-   one that breaks it. */
-function _azRegionNorm(v){return String(v==null?'':v).replace(/\s+/g,'').toLowerCase();}
-/* Known Speech regions, for a WARNING only — never a block. Microsoft adds
-   regions, and refusing a real new one would break the app for whoever is in
-   it; but a typo that reaches Azure comes back as "1006 connection closed",
-   which names nothing. Say which of the two it looks like and let them decide. */
-const AZ_SPEECH_REGIONS=new Set(['eastus','eastus2','westus','westus2','westus3','centralus','northcentralus','southcentralus','westcentralus',
-  'canadacentral','brazilsouth','northeurope','westeurope','uksouth','francecentral','germanywestcentral','norwayeast','swedencentral','switzerlandnorth',
-  'italynorth','polandcentral','spaincentral','southafricanorth','uaenorth','qatarcentral','centralindia','japaneast','japanwest','koreacentral',
-  'southeastasia','eastasia','australiaeast','jioindiawest']);
-function azRegionKnown(v){return AZ_SPEECH_REGIONS.has(_azRegionNorm(v));}
-function setAzureRegion(v){
-  const raw=String(v==null?'':v);
-  const r=_azRegionNorm(raw)||'eastus';
-  STATE.settings.azureRegion=r;_neuralCacheClear();save();
-  if(raw.trim()&&_azRegionNorm(raw)!==raw.trim())toast&&toast('Region saved as "'+r+'"');
-  else if(raw.trim()&&!azRegionKnown(r))toast&&toast('"'+r+'" is not a region I recognise — check Keys and Endpoint');
-  if(TAB==='guide')renderGuide();
-}
-/* ---- Staged neural diagnostic -------------------------------------------
-   testNeural() answers one question — "did a cue come out" — and every way it
-   can fail collapses into one line. That is the same shape the food import was
-   in for six rounds before runAIDiagnostic() replaced guessing with numbers,
-   and this call is in the same position: the dev sandbox cannot reach Azure at
-   all (the SDK CDN and the speech endpoint both return 403 through the proxy),
-   so the athlete's phone is the only place it can ever be measured.
-
-   Three stages, smallest first, each isolating one cause the others cannot:
-
-     1. Load the voice engine. Nothing has been sent to Azure yet, so a failure
-        here is the connection or a blocked CDN — not the key, not the region.
-     2. Speak one word with the PLAIN default voice, no style and no pitch.
-        This is the narrowest thing that still needs the key and the region, so
-        a failure here is one of those two and nothing else.
-     3. Speak with the CURRENT coach's real config — voice name, express-as
-        style, pitch shift. Passing 2 and failing 3 is a fact about that
-        coach's settings, which stage 2 alone can never tell you.
-
-   The staging IS the diagnosis. Merging any two of them back together loses
-   the one thing this has over the existing test button. */
-function _neuralStage(label,fn){
-  const t0=Date.now();
-  return fn().then(v=>({ok:true,ms:Date.now()-t0,label,v}))
-             .catch(e=>({ok:false,ms:Date.now()-t0,label,msg:String((e&&(e.message||e.errorDetails))||e||'failed').slice(0,140)}));
-}
-function _neuralDiagLine(r,extra){
-  const detail=r.ok?(r.ms+' ms'+(extra?' · '+extra:'')):(r.ms+' ms · '+_ve(r.msg));
-  return `<div class="kv"><span>${r.ok?'✅':'❌'} ${_ve(r.label)}</span><span class="tiny muted" style="text-align:right;max-width:60%">${detail}</span></div>`;
-}
-async function runNeuralDiagnostic(){
-  const s=STATE.settings;
-  if(!s.neuralOn){toast&&toast('Turn on premium voices first');return;}
-  if(!s.azureKey){toast&&toast('Add your Azure key first');return;}
-  const region=_azRegionNorm(s.azureRegion)||'eastus';
-  const p=(typeof currentPersona==='function')?currentPersona():null;
-  const cfg=neuralCfgFor(p);
-  openSheet(`<h3>🔬 Testing the premium voice</h3>
-    <p class="muted sm" style="margin:2px 0 12px">Three small checks. This takes a few seconds.</p>
-    <div id="nDiagOut"><div class="tiny muted">Working…</div></div>`);
-  const out=[];const paint=()=>{const e=$('#nDiagOut');if(e)e.innerHTML=out.join('');};
-  if(navigator.onLine===false){
-    out.push(`<div class="note warn">Your phone says it is <b>offline</b>. Premium voices need a connection — the device voices still work.</div>`);paint();return;
-  }
-  if(!azRegionKnown(region)){
-    out.push(`<div class="note warn" style="margin-bottom:10px">Region <b>${_ve(region)}</b> is not one I recognise. Copy <b>Location/Region</b> exactly from Keys and Endpoint — for example <b>eastus</b>, no space.</div>`);paint();
-  }
-  const s1=await _neuralStage('Loading the voice engine',()=>loadSpeechSDK(12000));
-  out.push(_neuralDiagLine(s1));paint();
-  if(!s1.ok){
-    out.push(`<div class="note warn" style="margin-top:10px">The voice engine itself would not load, and nothing has been sent to Microsoft yet — so this is your <b>connection or network</b>, not your key or region. Some work and school wifi blocks it. Try mobile data.</div>`);paint();return;
-  }
-  const s2=await _neuralStage('Checking your key and region',()=>
-    _sdkSynthesize(neuralSSML('Check.',{v:NEURAL_DEFAULT.v}),{v:NEURAL_DEFAULT.v},12000));
-  out.push(_neuralDiagLine(s2,s2.ok?Math.max(1,Math.round((s2.v.byteLength||0)/1024))+' KB of audio':''));paint();
-  if(!s2.ok){
-    const m=s2.msg||'';
-    let why=`Microsoft refused a plain test with no coach settings involved, so this is the <b>key or the region</b>. They must be from the SAME Speech resource — a key from one and a region from another fails exactly like a wrong key.`;
-    if(/401|403|Forbidden|Unauthorized|subscription|invalid/i.test(m))why=`Your <b>key was rejected</b>. Copy KEY 1 again from Keys and Endpoint — the whole string, no spaces.`;
-    else if(/1006|websocket|connection|handshake|host|dns/i.test(m))why=`Could not open a connection to <b>${_ve(region)}</b>. That usually means the region does not match the one on your Speech resource.`;
-    else if(/429|quota|exceeded/i.test(m))why=`Your free <b>quota is used up</b> for this month. It resets on Microsoft's schedule; the device voices keep working until then.`;
-    else if(/timed out/i.test(m))why=`No answer in time. The connection reached Microsoft but nothing came back — try wifi, or again in a minute.`;
-    out.push(`<div class="note warn" style="margin-top:10px">${why}</div>`);paint();return;
-  }
-  const s3=await _neuralStage('Speaking as '+((p&&p.name)||'your coach'),()=>_sdkSynthesize(neuralSSML("Let's get to work.",cfg),cfg,12000));
-  out.push(_neuralDiagLine(s3,s3.ok?_ve(cfg.v):''));paint();
-  if(!s3.ok){
-    out.push(`<div class="note warn" style="margin-top:10px">Your key and region are <b>fine</b> — the plain test above worked. This coach's own voice settings are what failed (<b>${_ve(cfg.v)}</b>${cfg.style?', style "'+_ve(cfg.style)+'"':''}). Pick another coach for now and report this one — it is an app bug, not something you can fix.</div>`);paint();return;
-  }
-  try{_neuralPlay(URL.createObjectURL(new Blob([s3.v],{type:'audio/mpeg'})));}catch(e){}
-  out.push(`<div class="note ok" style="margin-top:10px"><b>Premium voice is working.</b> You should hear it now. Every coach line goes through Microsoft while you are online, and falls back to the device voice by itself when you are not.</div>`);paint();
-}
-function testNeural(){
-  try{primeVoice();}catch(e){}
-  const p=(typeof currentPersona==='function')?currentPersona():null;
-  if(!neuralReady()){toast&&toast('Turn on premium voices and enter your Azure key + region');return;}
-  if(navigator.onLine===false){toast&&toast('You are offline — premium voices need a connection');return;}
-  const cfg=neuralCfgFor(p);
-  const setMsg=(t,ok)=>{const el=$('#neuralTestMsg');if(el){el.textContent=t;el.style.color=ok?'var(--green)':'var(--fire-l)';}};
-  toast&&toast('Testing premium voice…');setMsg('Testing…',true);
-  stopSpeech();const tok=++_neuralTok;
-  loadSpeechSDK()
-    .then(()=>_sdkSynthesize(neuralSSML("Premium A I voice, online. Let's get to work.",cfg),cfg))
-    .then(buf=>{const u=URL.createObjectURL(new Blob([buf],{type:'audio/mpeg'}));
-      if(tok===_neuralTok){_neuralPlay(u);toast&&toast('✓ Premium voice working');setMsg('✓ Premium voice working',true);}})
-    .catch(err=>{const m=String(err&&(err.message||err.errorDetails||err)||'error');
-      let hint='Neural voice failed';
-      if(/SDK load|Failed to fetch|load failed|SDK missing/i.test(m))hint='Couldn\'t load the voice engine — check your connection';
-      else if(/SSML|0x8004|parsing error/i.test(m))hint='Voice markup error (app bug) — please report this';
-      else if(/401|403|Forbidden|Unauthorized|subscription|invalid.*key/i.test(m))hint='Key or region rejected — re-check both';
-      else if(/1006|1007|websocket|connection|handshake|4429|429/i.test(m))hint='Connection blocked — check region/network';
-      toast&&toast(hint+'. Using device voice.');
-      setMsg(hint+'.  ›  Azure said: '+m.slice(0,180),false);
-      try{console.warn('neural test failed:',m);}catch(e){}
-      _deviceSpeak("Premium voice unavailable. Using device voice.",p);});
 }
 /* ---- Voice tone ----------------------------------------------------------
    Every coach spoke at pitch 0.6 regardless of persona, because DEFAULT_STATE
@@ -14531,8 +14299,7 @@ function testNeural(){
    it far down produces artifacts before it produces depth. Mid is the default,
    so Mid is what most people judge the app on: it now sits clear of that zone.
    Depth of character comes from the voice HINT, the rate and the script — not
-   from dragging the shifter down until it buzzes. The neural path is unaffected;
-   that is real synthesis, and its semitone shifts are untouched. */
+   from dragging the shifter down until it buzzes. */
 /* STOP SHIFTING THE LOCAL VOICE DOWNWARD. Raising the bases (v269) was still
    the wrong lever, and the athlete's own data is what proved it: coaches with
    IDENTICAL authored pitch and rate landed on opposite sides of the "sounds
@@ -14550,8 +14317,8 @@ function testNeural(){
    So the local floor is 1.10 and NOTHING goes under it, Deep included. Deep now
    means "as low as this device manages cleanly", which is honest, rather than a
    promise of depth it cannot keep. Character comes from the voice HINT, the rate
-   and the script. Genuine depth needs the neural path, which is real synthesis
-   and is deliberately untouched here. */
+   and the script. Genuine depth comes from the recorded voices (v560), which this
+   does not touch: the tone, the pitch and the speed here are the phone's voice only. */
 const LOCAL_PITCH_FLOOR=1.18;
 /* THE CEILING THAT SITS WITH IT. v269: nothing in this app goes outside
    1.18-1.45 — not a tone base, not a persona offset, not the manual slider — so
@@ -14600,17 +14367,6 @@ function localPitchFor(p){
        deep coaches back into the buzz however high the base went. */
     return clamp(base+(own-0.6)*0.15,LOCAL_PITCH_FLOOR,LOCAL_PITCH_CEIL);
   }catch(e){return 0.98;}
-}
-/* The same shift for the neural path, in semitones, so switching engines does
-   not change what "Deep" means. */
-function neuralPitchFor(cfgPitch){
-  try{
-    const st=voiceTone()[4];
-    const m=/(-?\d+(?:\.\d+)?)\s*st/.exec(cfgPitch||'');
-    const base=m?parseFloat(m[1]):0;
-    const v=Math.round(clamp(base+st,-8,8)*10)/10;
-    return v?((v>0?'+':'')+v+'st'):null;   // "0st" is invalid SSML — omit it
-  }catch(e){return cfgPitch||null;}
 }
 /* The stored fine-tune, read through its own band — null when the athlete has
    not moved the slider, because ABSENT is what makes the tone buttons work
@@ -15469,8 +15225,51 @@ function assessCoachId(){
   const c=STATE.settings&&STATE.settings.coach;
   return (!c||c==='auto')?ASSESS_COACH:c;
 }
-/* Auto mode ('auto'): rotate through a random coach each exercise, so the voice
-   changes from time to time without you picking one. _autoId holds the current pick. */
+/* AUTO, "SURPRISE ME" (v560). A random coach for every exercise, dealt so that:
+     - everyone gets their turn. The order is a shuffled queue, topped up with a
+       fresh shuffle BEHIND what is left, so a coach still waiting is always nearer
+       the front than one just heard. A coach with no recording of the exercise is
+       passed over and keeps his place;
+     - closing the app does not reshuffle. The queue lives in its own key, outside
+       STATE: it is about this phone, so a restored backup, a restart from Day 1 or
+       an erase has nothing to say about it. It used to live in memory, so every
+       launch dealt a new shuffle and yesterday's coaches came straight back while
+       others went unheard for weeks;
+     - two exercises in a row never get the same coach, nor anyone from the last few;
+     - one exercise keeps ONE coach, through every set and every rest, including a
+       circuit that comes back round to it;
+     - the coach has that exercise recorded, so the instructions are in his voice.
+   A coach picked by name is never touched by any of this. */
+const COACH_QUEUE_KEY=STORE_KEY+'.coachQueue';
+const AUTO_REST_OF=8;              // sit out this many deals before coming back
+const AUTO_KEEP_MS=20*60*1000;     // an exercise left this long ago starts afresh
+const _autoMap=new Map();          // exercise -> the coach it was dealt
+let _autoAt=0,_coachQ=null;
+function coachQueue(){
+  if(_coachQ)return _coachQ;
+  let o=null;try{o=_jsonSafe(localStorage.getItem(COACH_QUEUE_KEY)||'null');}catch(e){}
+  const real=a=>(Array.isArray(a)?a:[]).filter(id=>COACHES.some(c=>c.id===id));
+  return _coachQ={q:real(o&&o.q).slice(0,COACHES.length*2),r:real(o&&o.r).slice(-AUTO_REST_OF)};
+}
+function _shuffledCoaches(){
+  const a=COACHES.map(c=>c.id);
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}
+  return a;
+}
+function dealCoach(key){
+  const Q=coachQueue(),last=Q.r[Q.r.length-1];
+  if(Q.q.length<COACHES.length/2)Q.q=Q.q.concat(_shuffledCoaches());
+  const can=id=>id!==last&&voiceCovers(id,key),find=f=>Q.q.findIndex(f);
+  const rested=id=>can(id)&&Q.r.indexOf(id)<0;
+  let i=find(rested);
+  if(i<0){Q.q=Q.q.concat(_shuffledCoaches());i=find(rested);}
+  if(i<0)i=find(can);
+  if(i<0)i=Math.max(0,find(id=>id!==last));
+  const id=Q.q.splice(i,1)[0];
+  Q.r=Q.r.concat(id).slice(-AUTO_REST_OF);
+  try{localStorage.setItem(COACH_QUEUE_KEY,JSON.stringify(Q));}catch(e){}
+  return id;
+}
 let _autoId=null;
 /* ONE SHUFFLE BAG, asked by the coach rotation AND by the phrase picker.
    A bag deals every item once, shuffled, before any repeat. The rotation had
@@ -15498,15 +15297,35 @@ function _bagNext(key,n){
   }
   const i=b.items.shift();b.last=i;return i;
 }
-function rollAutoPersona(){
-  // Play through ALL coaches once (shuffled) before any repeats, so Auto is
-  // guaranteed to cycle through every one of them. The bag lives in _bagNext().
-  const i=_bagNext('coach',(COACHES||[]).length);
-  _autoId=(i>=0&&COACHES[i])?COACHES[i].id:((COACHES[0]&&COACHES[0].id)||null);
-  return _autoId;
+function rollAutoPersona(){_autoId=dealCoach('');return _autoId;}
+function _exKeyOf(x){
+  if(typeof x==='string')return x.slice(0,2)==='f-'?x:x?'x-'+x:'';
+  if(!x||typeof x!=='object')return '';
+  const k=Object.keys(EX).find(q=>EX[q]===x);return k?'x-'+k:'';
 }
-// Roll a new random coach for this exercise when in Auto mode. Call at each timer start.
-function autoRoll(){if(STATE.settings.coach==='auto')rollAutoPersona();}
+function _autoFor(key){
+  const now=Date.now();if(now-_autoAt>AUTO_KEEP_MS)_autoMap.clear();_autoAt=now;
+  let id=_autoMap.get(key);
+  if(!id){id=dealCoach(key);_autoMap.set(key,id);}
+  return id;
+}
+/* An exercise is starting: give it its coach. Call at every timer start, with the
+   exercise (its key or the EX row) or a stretch from voiceFlowKey(). Nothing passed
+   means the clock is a rest, and a rest keeps the coach of the set before it. */
+function autoRoll(x,label){
+  const key=_exKeyOf(x);
+  if(key)_vNow=key;
+  const auto=STATE.settings.coach==='auto';
+  if(auto&&(key||label))_autoId=_autoFor(key||'l-'+String(label).replace(/\d+/g,''));
+  else if(auto&&!_autoId)rollAutoPersona();
+  const p=currentPersona();if(p)voicePrep(p.id,_vNow);
+}
+/* The exercise after this one: deal its coach now, so the files are here in time. */
+function voiceAhead(x){
+  const key=_exKeyOf(x);if(!key)return;
+  const c=STATE.settings.coach;
+  voicePrep(c==='auto'?_autoFor(key):c,key);
+}
 function currentPersona(){
   /* `_bt` is non-null exactly while a baseline test timer is running, which is
      exactly when the battery speaks — so the override cannot leak past it.
@@ -15526,10 +15345,10 @@ function pickVoiceByHint(hints){
   for(const h of (hints||[])){const v=pool.find(x=>x.name&&x.name.toLowerCase().includes(h));if(v)return v;}
   return COACH_V||pool[0];
 }
-function hypeSpeak(text,persona){
+function hypeSpeak(text,persona,waitMs){
   try{
-    // Premium neural voice first (online + key); falls back to device on failure.
-    if(neuralSpeak(text,persona,()=>_hypeDeviceSpeak(text,persona)))return true;
+    // The coach's own recording first; the phone's voice when there is none.
+    if(recSpeak(text,persona,()=>_hypeDeviceSpeak(text,persona),waitMs))return true;
     return _hypeDeviceSpeak(text,persona);
   }catch(e){return false;}
 }
@@ -15537,6 +15356,7 @@ function _hypeDeviceSpeak(text,persona){
   try{
     if(!('speechSynthesis'in window))return false;
     if(!COACH_VOICES.length)loadCoachVoices();
+    recStop();
     const synth=speechSynthesis;synth.cancel();
     const u=new SpeechSynthesisUtterance(String(text||''));
     u.lang='en-US';u.volume=1;
@@ -15838,6 +15658,7 @@ function startHoldTest(id){
      screen names the movement actually being held. */
   const exId=holdMovement(t),ex=EX[exId]||{name:t.name};
   stopHoldTimer();try{primeVoice();}catch(e){}
+  autoRoll(exId);
   const fresh=holdFreshNow();
   openSheet(`
   <div class="row" style="justify-content:space-between;margin-bottom:8px"><div class="tiny muted">${_ve(ex.name)} · ${fresh?'fresh test':'after training'}</div><button class="chip" onclick="cancelHoldTest()">Cancel</button></div>
@@ -15936,15 +15757,16 @@ function motivateLine(kind,force,exArg){
      than a coin flip, so the mix is the same on every run and a test can pin it.
      The first draw of a kind is the coach's own, so a coach always opens in
      character. Each pool has its OWN bag, so neither starves the other. */
-  const shared=sharedPool(kind);
+  const shared=recOnly(p,sharedPool(kind));   // only what this coach can say in its own voice
   const n=_mixN[kind]=(_mixN[kind]||0)+1;
   /* One draw in three is about THE MOVEMENT, when the caller knows which. */
   if(kind==='during'&&exArg&&n%3===0){
-    const fam=exFamily(exArg),fl=fam?FAMILY_LINES[fam]:null;
-    if(fl&&fl.length){const fi=_bagNext('line|fam|'+fam,fl.length);return String(fl[fi>=0?fi:0]||'');}
+    const fam=exFamily(exArg),fl=fam?recOnly(p,FAMILY_LINES[fam]||[]):null;
+    if(fl&&fl.length){const fi=_bagNext('line|fam|'+fam+(fl.length<FAMILY_LINES[fam].length?'|'+p.id:''),fl.length);return String(fl[fi>=0?fi:0]||'');}
   }
   if(shared.length&&(!lines.length||(n%2===0&&shared.length>lines.length))){
-    const j=_bagNext('line|*|'+(ELITE[kind]?kind:'during'),shared.length);
+    const all=shared.length===sharedPool(kind).length;
+    const j=_bagNext('line|*|'+(ELITE[kind]?kind:'during')+(all?'':'|'+p.id),shared.length);
     return String(shared[j>=0?j:0]||'');
   }
   if(!lines.length)return '';
@@ -15966,22 +15788,50 @@ function deliveryFor(text){
   if(k==='done')return {rate:0.95,pitch:1.0};
   return {rate:1,pitch:1};
 }
-function motivate(kind,force,exArg){
+function motivate(kind,force,exArg,waitMs){
   const line=motivateLine(kind,force,exArg);
   if(!line)return false;
   try{if(typeof primeVoice==='function')primeVoice();}catch(e){}
-  return hypeSpeak(line,currentPersona());
+  return hypeSpeak(line,currentPersona(),waitMs);
 }
 function personaOptionsHTML(){
   const sel=STATE.settings.coach||'auto';
-  const auto=`<option value="auto"${sel==='auto'?' selected':''}>🎲 Auto — surprise me (rotates)</option>`;
+  const auto=`<option value="auto"${sel==='auto'?' selected':''}>🎲 Auto — surprise me (a random coach each exercise)</option>`;
   return auto+COACHES.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${c.emoji} ${_ve(c.name)}</option>`).join('');
 }
+/* HOW MANY VOICES THERE ARE, counted from the cast and never typed (v560).
+   VOICE_SOUND names the Kokoro voice, or the blend of two, each coach was recorded
+   in. Two coaches with the same one are one voice, and the count says so. */
+function castVoices(){return new Set(COACHES.map(c=>String(VOICE_SOUND[c.id]||'').split('+').sort().join('+')).filter(Boolean)).size;}
+const VOICE_FROM={a:'American',b:'British',e:'Spanish',h:'Hindi',i:'Italian',j:'Japanese',p:'Brazilian Portuguese'};
+/* The accent its maker gives the voice, nothing guessed: the name's first letter is
+   the language it was made for, the second is a woman or a man. */
+function castVoiceName(id){
+  const v=String(VOICE_SOUND[id]||'').split('+').filter(Boolean);if(!v.length)return '';
+  const who=v[0][1]==='f'?'woman':'man',from=[...new Set(v.map(x=>VOICE_FROM[x[0]]||'').filter(Boolean))];
+  return from.join(' and ')+' '+who+(v.length>1?' · blend of two voices':'');
+}
+function hearCoach(id){
+  const p=COACHES.find(c=>c.id===id);if(!p)return;
+  try{primeVoice();}catch(e){}
+  hypeSpeak((p.start||p.during||[p.name])[0],p,8000);
+}
+function castSheetHTML(){
+  return `<h3>🎙️ Hear every coach</h3>
+    <div class="tiny muted" style="margin-bottom:8px"><b>${castVoices()} different voices</b> across ${COACHES.length} coaches. Tap ▶ to hear one start a set. ${VOICE_CREDIT}</div>
+    <div id="castRows">${COACHES.map(c=>`<div class="row" style="align-items:center;gap:10px;padding:5px 0" data-cast="${_ve(c.id)}">
+      <span style="flex:none">${_ve(c.emoji||'🎙️')}</span>
+      <span style="flex:1;min-width:0"><span class="sm">${_ve(c.name)}</span><br><span class="tiny muted">${_ve(castVoiceName(c.id))}</span></span>
+      <button class="chip" style="flex:none" aria-label="Hear ${_ve(c.name)}" onclick="hearCoach('${_ve(c.id)}')">▶ Hear</button>
+    </div>`).join('')}</div>
+    <div class="btnrow" style="margin-top:10px"><button class="btn" onclick="closeSheet()">Done</button></div>`;
+}
+function openCast(){openSheet(castSheetHTML());}
 function setPersona(id){
   /* 'auto' is a legal choice that is NOT a coach id — the rotation. */
   if(id!=='auto'&&!COACHES.some(c=>c.id===id))return;
   STATE.settings.coach=id;if(id==='auto')rollAutoPersona();save();previewPersona();}
-function previewPersona(){try{primeVoice();}catch(e){}if(STATE.settings.coach==='auto')rollAutoPersona();motivate('during',true);}
+function previewPersona(){try{primeVoice();}catch(e){}if(STATE.settings.coach==='auto')rollAutoPersona();motivate('during',true,null,8000);}
 
 /* ============================ TIMERS ============================ */
 let timer=null;
@@ -16509,7 +16359,7 @@ function runTimer(mode,seconds,label,restAfter,onDone,quiet,ex,onAfterRest){
   let remain=seconds;const total=seconds;
   const isHold=mode==='hold';
   openSheet(timerHTML(label,remain,isHold,total,ex));
-  autoRoll();primeVoice();beatStart();
+  autoRoll(ex,isHold?label:'');primeVoice();beatStart();
   const C=2*Math.PI*100;
   // 5-second loud GET READY countdown before a hold begins (rest timers start straight away)
   let phase=isHold?'ready':'run', ready=5, _grindSaid=false, deadline=(isHold?0:Date.now()+seconds*1000);
@@ -16674,7 +16524,7 @@ function runRepCadence(reps,label,restAfter,onDone,ex,onAfterRest){
   const tempo=repTempoSetting();
   const C=2*Math.PI*100;
   openSheet(repHTML(label,total,ex));
-  autoRoll();primeVoice();beatStart();
+  autoRoll(ex,label);primeVoice();beatStart();
   const setP=(t)=>{const e=$('#rcphase');if(e)e.textContent=t;};
   function paint(){const nn=$('#rcNum');if(nn)nn.textContent=n;const rr=$('#rcRing');if(rr)rr.style.strokeDashoffset=C*(1-n/total);}
   const half=Math.ceil(total/2);
@@ -16903,6 +16753,10 @@ function runFlow(items,title,color){
      Four more surfaces were still missing one when that was written; see
      wakeRelease(). wakeOff() is called from flowStop(), the single exit. */
   wakeOn();
+  /* Each stretch has its own coach, the way each exercise does: rolled before the
+     line that names it, so whoever says "Next up" is whoever stays for the move. */
+  const coachFor=i=>{const it=items[i],nx=items[i+1];if(it)autoRoll(voiceFlowKey(it),it.n);if(nx)voiceAhead(voiceFlowKey(nx));};
+  coachFor(0);
   primeVoice();beatStart();
   const set=(sel,txt)=>{const e=$(sel);if(e)e.textContent=txt;};
   const ring=(frac)=>{const r=$('#flowRing');if(r)r.style.strokeDashoffset=C*(1-frac);};
@@ -16937,7 +16791,7 @@ function runFlow(items,title,color){
   function transSecs(from,to){return transSecsFor(from,to);}
   // The "get into position" bridge before the NEXT move.
   function enterTransition(){
-    const it=items[idx],prev=items[idx-1];
+    const it=items[idx],prev=items[idx-1];coachFor(idx);
     phase='transition'; trans=transSecs(prev,it); transTotal=trans;
     const moved=!(prev&&it&&prev.pos&&it.pos&&prev.pos===it.pos);
     const how=(moved&&POS_MOVE[it&&it.pos])||'Get into position';
@@ -18253,19 +18107,12 @@ function _celebrateNow(list){
   haptic(30);
 }
 /* ============================ ENHANCEMENTS ============================ */
-/* #2 — Pre-cache the coming session's neural cues so the coach never drops to
-   the robotic device voice mid-workout (builds on neuralPrewarm). */
+/* #2 — A session is about to start: a clean slate of coaches, and the first two
+   exercises' recordings fetched while the get-ready is still counting. */
 function precacheSession(items){
-  if(!neuralReady()||!items||!items.length)return;
   try{
-    const p=(typeof currentPersona==='function')?currentPersona():null;
-    const cfg=neuralCfgFor(p);
-    const lines=[];
-    items.forEach(m=>{const ex=EX[m.exId];if(!ex)return;
-      lines.push(ex.name);
-      if(ex.cues&&ex.cues[0])lines.push(ex.name+'. '+ex.cues[0]);});
-    [...new Set(lines)].slice(0,24)
-      .reduce((chain,t)=>chain.then(()=>_neuralCachePut(t,cfg)),Promise.resolve());
+    _autoMap.clear();
+    (items||[]).slice(0,2).forEach(m=>voiceAhead(m&&m.exId));
   }catch(e){}
 }
 /* #3 — "Your climb": last personal best vs today's target for an exercise. */
@@ -18574,7 +18421,7 @@ function storageUsageHTML(){
     const u=storageUsage();
     const warn=u.pct>=70?`<div class="note warn" style="margin:6px 0 0"><b>The quick store is ${u.pct}% full.</b> Download a backup now, while there is still room to save.</div>`:'';
     setTimeout(()=>{try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(est=>{const el=document.getElementById('storEst');
-      if(el&&est&&est.quota>0)el.textContent=' · everything this app keeps on the phone, offline pack and photos included: '+fmtBytes(est.usage)+' of the '+fmtBytes(est.quota)+' this browser allows';}).catch(()=>{});}catch(e){}},0);
+      if(el&&est&&est.quota>0)el.textContent=' · everything this app keeps on the phone, with the offline pack, the coaches’ recordings and your photos: '+fmtBytes(est.usage)+' of the '+fmtBytes(est.quota)+' this browser allows';}).catch(()=>{});}catch(e){}},0);
     return `<div class="tiny muted" data-storage-usage="${u.data}" style="margin:0 0 10px">💾 Training record <b style="color:var(--ink)">${fmtBytes(u.data)}</b>${u.snaps?` · undo snapshots ${fmtBytes(u.snaps)}`:''} · ${plural(u.photos,'progress photo')}<span id="storEst"></span>.</div>${warn}`;
   }catch(e){return '';}
 }
@@ -20705,7 +20552,6 @@ async function _visionEstimate(dataUrl,promptText,opts){
      AI_TOTAL_BUDGET_MS, ran for 43.2s before the athlete was told anything —
      while navigator.onLine had been false the whole time.
 
-     The neural-voice path has checked this since it was written, and
      runAIDiagnostic() opens with a SHORT reachability ping for exactly this
      reason ("if the network is dead this says so in 6 seconds instead of 25").
      Its sibling — every food photo, every tracker screenshot, every watch
@@ -25100,7 +24946,7 @@ const DIET_OPTS=[['omnivore','Omnivore'],['halal','Halal'],['pescatarian','Pesca
 const DIET_KEYS=DIET_OPTS.map(d=>d[0]);
 function dietLabel(){const m=Object.fromEntries(DIET_OPTS);return m[STATE.nutrition.diet]||m.omnivore;}
 /* The onboarding promise used to be "Nothing is uploaded", full stop — and it
-   was not true. Four optional features send something to a named third party,
+   was not true. Three optional features send something to a named third party,
    and somebody reading the first-run screen has already been given an absolute
    assurance by then, which is where consent is formed.
 
@@ -25119,7 +24965,7 @@ function dietLabel(){const m=Object.fromEntries(DIET_OPTS);return m[STATE.nutrit
    to name every member. */
 function privacyNoteHTML(){
   return `<div class="note info" style="margin-top:12px">Your training data lives <b>only on this phone</b> — sessions, measurements, photos and backups are saved on the device and work offline. Nothing is uploaded, and there is no account.
-    <div class="tiny muted" style="margin-top:6px">Four optional extras can send something out, and every one is off until you switch it on. Two need your own API key: <b>image lookup</b> sends a food photo — or a screenshot from another tracker or your watch — to Google Gemini, and the <b>premium coach voice</b> sends the line being spoken to Microsoft Azure. Two need no key: <b>searching packaged foods or scanning a barcode</b> sends only the search term or barcode (never anything about you) to the free Open Food Facts database, and <b>voice commands</b> open the microphone during rest so your browser’s speech service can listen for the one word that starts your next set. Leave all four off and nothing ever leaves the phone — except two things you choose to open: a <b>problem report</b>, where <b>Report a problem</b> in Settings shows you the exact text first and it carries nothing about you, and a <b>YouTube demo</b>, where tapping <b>Watch a demo</b> on an exercise opens YouTube with that exercise's name.</div>
+    <div class="tiny muted" style="margin-top:6px">Three optional extras can send something out, and every one is off until you switch it on. One needs your own API key: <b>image lookup</b> sends a food photo — or a screenshot from another tracker or your watch — to Google Gemini. Two need no key: <b>searching packaged foods or scanning a barcode</b> sends only the search term or barcode (never anything about you) to the free Open Food Facts database, and <b>voice commands</b> open the microphone during rest so your browser’s speech service can listen for the one word that starts your next set. Leave all three off and nothing ever leaves the phone — except two things you choose to open: a <b>problem report</b>, where <b>Report a problem</b> in Settings shows you the exact text first and it carries nothing about you, and a <b>YouTube demo</b>, where tapping <b>Watch a demo</b> on an exercise opens YouTube with that exercise's name.</div>
     <div class="tiny muted" style="margin-top:6px"><a href="./privacy.html" target="_blank" rel="noopener" style="color:inherit">Read the full privacy policy →</a></div></div>`;
 }
 /* Shown when normalizeState() could not recognise the stored diet and fell
@@ -27256,7 +27102,8 @@ function quickTarget(it,ex){
 function quickPlay(idx,setNo){
   const q=QUICKIES.find(x=>x.id===QUICK_ID);if(!q)return;const it=q.items[idx];if(!it)return;
   const xid=quickExId(it.exId),exId=EX[xid]?xid:it.exId,ex=EX[exId];if(!ex)return;
-  const rest=it.rest||ex.rest||25;autoRoll();
+  const rest=it.rest||ex.rest||25;autoRoll(exId);
+  {const nx=q.items[idx+1];if(nx)voiceAhead(quickExId(nx.exId));}
   const sets=quickSets(it),n=Math.min(sets,Math.max(1,+setNo||1)),last=n>=sets;
   /* Which set it is, not how many there are. "2 sets" told the athlete nothing
      about where they were in them, and the chain makes that answerable. */
@@ -27836,7 +27683,7 @@ h+=`<div class="section-label">What changes, and when</div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Saturday progress check-in <span class="tiny muted">· push + brief countdown</span></span><button class="chip ${STATE.settings.weeklyOn!==false?'on':''}"${pressed(STATE.settings.weeklyOn!==false)} onclick="toggleWeekly()">${STATE.settings.weeklyOn!==false?'On':'Off'}</button></div>
     <button class="btn ghost sm" style="width:100%;margin-top:2px" onclick="testReminderNotif()">🔔 Send a test notification</button>
     ${(n=>n?`<div class="note warn" style="margin:8px 0 4px">${n}</div>`:'')(notifBlockedNote())}
-    <div class="row" style="justify-content:space-between;padding:6px 0"><span>Voice coach <span class="tiny muted">· deep</span></span><button class="chip ${STATE.settings.voice!==false?'on':''}"${pressed(STATE.settings.voice!==false)} onclick="toggleSetting('voice')">${STATE.settings.voice!==false?'On':'Off'}</button></div>
+    <div class="row" style="justify-content:space-between;padding:6px 0"><span>Voice coach <span class="tiny muted">· speaks through your workout</span></span><button class="chip ${STATE.settings.voice!==false?'on':''}"${pressed(STATE.settings.voice!==false)} onclick="toggleSetting('voice')">${STATE.settings.voice!==false?'On':'Off'}</button></div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Say “continue” to start the next set <span class="tiny muted">· hands-free</span></span><button class="chip ${voiceCmdOn()?'on':''}"${pressed(voiceCmdOn())} onclick="toggleVoiceCmd()" ${(voiceCmdSupported()||voiceCmdOn())?'':'aria-disabled="true"'}>${voiceCmdOn()?'On':'Off'}</button></div>
     <div class="tiny muted" style="padding:2px 0 6px">${_ve(voiceCmdNote()||'The microphone opens during rest — and while a timer is stuck — never during a set, and it only ever acts on that one word. The recognition runs on Google’s servers, so it needs a connection. It never stops, pauses or ends a session — that stays a deliberate tap.')}</div>
     <div style="padding:4px 0 2px">
@@ -27866,78 +27713,49 @@ h+=`<div class="section-label">What changes, and when</div>
       ${STATE.settings.foodAiKey?`<button class="btn sm ghost" style="width:100%;margin-top:8px" onclick="runAIDiagnostic()">🔬 Test the AI connection</button>`:''}</div>
 `;
   h+=`
-    <div style="padding:6px 0 2px"><div class="tiny muted" style="margin-bottom:5px">Coach voice</div>
-      <select aria-label="Coach voice" onchange="setCoachVoice(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px">${voiceOptionsHTML()}</select>
-      <div class="tiny muted" style="margin-top:5px">Leave this on Auto so each coach keeps its own voice. Picking one here makes <b>every</b> coach use it — except any coach you have given its own voice below.</div>
-      <div class="tiny muted" style="margin-top:5px"><b>Pick one and listen</b> — each choice speaks a sample straight away, so a few taps finds the voice you want. Your phone does not tell the app whether a voice is male or female; where the <i>name</i> says so it is shown, and where it does not the label is left off rather than guessed. Just installed a voice pack and cannot see it? Tap <b>🔎 Voice check</b> below — the phone only hands over its list when asked, and a pack added since this page opened is not on it yet.</div>
-      ${voiceCheckHTML()}
-      <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted sm">Give one coach its own voice</span><button class="chip" onclick="openCoachVoices()">🎙️ Per coach</button></div>
-      <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted sm">Which voices is this phone using?</span><button class="chip" onclick="runVoiceCheck()">🔎 Voice check</button></div>
+    <div style="padding:6px 0 2px"><div class="tiny muted" style="margin-bottom:5px">Coach voices</div>
+      <div class="note ok" id="coachVoiceNote" style="margin:0 0 6px"><b>${castVoices()} different voices</b> across ${COACHES.length} coaches${castVoices()===COACHES.length?', one for each':''}.</div>
+      <div class="tiny muted">Every coach is recorded, so they sound the same on any phone. A recording loads when a workout needs it and then stays on this phone. ${VOICE_CREDIT}</div>
+      <div class="row" style="justify-content:space-between;padding:8px 0 2px"><span class="muted sm">Hear every coach</span><button class="chip" onclick="openCast()">🎙️ All ${COACHES.length} coaches</button></div>
     </div>
-    <div class="divider" style="margin:10px 0"></div>
-    <div class="row" style="justify-content:space-between;padding:6px 0"><span>Premium AI voices <span class="tiny muted">· online · Azure neural</span></span><button class="chip ${STATE.settings.neuralOn?'on':''}"${pressed(STATE.settings.neuralOn)} onclick="toggleNeural()">${STATE.settings.neuralOn?'On':'Off'}</button></div>
-    ${STATE.settings.neuralOn?`<div style="padding:2px 0 2px">
-      ${neuralDownHTML()}
-      <div class="tiny muted" style="margin-bottom:6px">Genuinely neural voices — each coach gets a hand-picked Azure voice, with shouting/intense delivery on the hardcore coaches. Your key stays only on this phone; offline it automatically falls back to the device voices.</div>
-      <label class="tiny muted" style="display:block;margin-bottom:3px">Azure Speech key</label>
-      ${(STATE.settings.azureKey&&!_editKey)?`<div class="row" style="justify-content:space-between;gap:8px;background:#141b26;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px">
-        <span class="sm" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔒 Saved · ••••${_ve(String(STATE.settings.azureKey).slice(-4))}</span>
-        <span style="flex:none;display:flex;gap:6px"><button class="chip" onclick="editAzureKey()">Change</button><button class="chip" style="color:var(--fire-l)" onclick="clearAzureKey()">Remove</button></span>
-      </div>`:`<input type="password" aria-label="Azure speech key" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="paste your key" value="${_ve(STATE.settings.azureKey||'')}" onchange="saveAzureKey(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px;margin-bottom:8px">
-      ${STATE.settings.azureKey?`<div class="tiny muted" style="margin:-4px 0 8px">Leave blank and tap elsewhere to keep the current key.</div>`:''}`}
-      <label class="tiny muted" style="display:block;margin-bottom:3px">Region</label>
-      <input type="text" autocomplete="off" placeholder="eastus" value="${_ve(STATE.settings.azureRegion||'eastus')}" onchange="setAzureRegion(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px">
-      ${(STATE.settings.azureRegion&&!azRegionKnown(STATE.settings.azureRegion))?`<div class="tiny" style="margin-top:5px;color:var(--fire-l)">⚠️ Not a region I recognise. Copy <b>Location/Region</b> exactly from Keys and Endpoint — e.g. <b>eastus</b>, no space.</div>`:''}
-      <div class="row" style="justify-content:space-between;margin-top:8px;gap:6px"><span class="tiny muted">Free tier: ~500k characters/month.</span><button class="chip" onclick="testNeural()">▶ Test neural</button></div>
-      <div id="neuralTestMsg" class="tiny" style="margin-top:6px;word-break:break-word"></div>
-      ${STATE.settings.azureKey?`<button class="btn sm ghost" style="width:100%;margin-top:8px" onclick="runNeuralDiagnostic()">🔬 Test the premium voice, step by step</button>`:''}
-      <!-- Instructions for a job already done are clutter, so once a key is
-           saved these collapse behind their own summary. ONE copy of the text
-           either way — a saved-vs-unsaved pair of blocks would be two places
-           for the same six steps to drift. The open attribute is the only
-           difference. NOTE: this whole block lives inside a template literal,
-           so a backtick in this comment would end the string. -->
-      <details ${STATE.settings.azureKey?'':'open'} style="margin-top:8px">
-      <summary class="tiny muted" style="cursor:pointer;padding:4px 0">How do I set this up?</summary>
-      <div class="tiny muted" style="margin-top:6px;opacity:.85">
-        <b>Setting it up — free, about 5 minutes:</b><br>
-        1. Go to <a href="https://portal.azure.com" target="_blank" rel="noopener" style="display:inline-block;padding:6px 0">portal.azure.com</a> and sign in.<br>
-        2. Create a resource → search <b>Speech</b> → Create.<br>
-        3. Pricing tier: pick <b>F0 (Free)</b>. Region: <b>East US</b> is fine.<br>
-        4. Open the resource → <b>Keys and Endpoint</b>.<br>
-        5. Copy <b>KEY 1</b> into the key box above.<br>
-        6. Copy <b>Location/Region</b> into the region box — as the id, e.g. <b>eastus</b>, no space.<br>
-        The key and the region must come from the <b>same</b> Speech resource. Your key stays on this phone only.
-      </div>
-      </details>
-    </div>`:''}
+    <details id="phoneVoice" ${_pvOpen?'open':''} ontoggle="_pvOpen=this.open" style="padding:4px 0 2px"><summary class="muted sm" style="cursor:pointer;padding:6px 0">Backup voice · this phone’s own</summary>
+    <div class="tiny muted" style="margin:4px 0 6px">This one takes over when a line has no recording: the morning brief, a line with your own numbers in it, or no signal the first time a coach is needed. Everything in this box changes only the backup, never the recorded coaches.</div>
+    <div style="padding:6px 0 2px"><div class="tiny muted" style="margin-bottom:5px">Backup voice</div>
+      <select aria-label="Backup voice" onchange="setCoachVoice(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px">${voiceOptionsHTML()}</select>
+      <div class="tiny muted" style="margin-top:5px">On Auto, the coaches share out the voices this phone has. Picking one here makes it the backup for <b>every</b> coach, except any coach you have given its own backup below.</div>
+      <div class="tiny muted" style="margin-top:5px"><b>Pick one and listen</b> — each choice speaks a sample straight away, so a few taps finds the backup you want. Your phone does not tell the app whether a voice is male or female; where the <i>name</i> says so it is shown, and where it does not the label is left off rather than guessed. Just installed a voice pack and cannot see it? Tap <b>🔎 Voice check</b> below — the phone only hands over its list when asked, and a pack added since this page opened is not on it yet.</div>
+      ${voiceCheckHTML()}
+      <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted sm">Give one coach its own backup</span><button class="chip" onclick="openCoachVoices()">🎙️ Per coach</button></div>
+      <div class="row" style="justify-content:space-between;padding:4px 0"><span class="muted sm">Which backup voices does this phone have?</span><button class="chip" onclick="runVoiceCheck()">🔎 Voice check</button></div>
+    </div>
     <div style="padding:8px 0 2px">
-      <div class="tiny muted" style="margin-bottom:6px">Voice tone</div>
+      <div class="tiny muted" style="margin-bottom:6px">Backup voice tone</div>
       <div class="daypick" id="voiceTone" style="flex-wrap:wrap">${VOICE_TONES.map(([k,label])=>
         `<button class="${voiceToneKey()===k?'on':''}"${pressed(voiceToneKey()===k)} onclick="setVoiceTone('${k}')">${label}</button>`).join('')}</div>
-      <div class="tiny muted" style="margin-top:6px">${_ve(voiceTone()[2])}. Plays a sample when you pick one. Each coach keeps their own character — this moves the whole set up or down.</div>
+      <div class="tiny muted" style="margin-top:6px">${_ve(voiceTone()[2])}. Plays a sample when you pick one. This moves the backup for every coach up or down.</div>
       ${voicePitchPref()!==null?`<div class="tiny muted" style="margin-top:6px">Fine-tuned to <b>${voicePitchPref().toFixed(2)}</b>, which overrides the tone. Pick a tone above to go back to automatic.</div>`:''}
     </div>
     <details style="padding:4px 0 2px"><summary class="tiny muted" style="cursor:pointer">Fine-tune depth by hand</summary>
       <div class="row" style="justify-content:space-between;margin-top:6px"><span class="tiny muted">Depth <span style="opacity:.7">(lower = deeper)</span></span><span class="tiny muted" id="pvLbl">${(voicePitchPref()!==null?voicePitchPref():localPitchFor(null)).toFixed(2)}</span></div>
-      <input type="range" aria-label="Coach voice depth" min="${LOCAL_PITCH_FLOOR}" max="${LOCAL_PITCH_CEIL}" step="0.01" value="${voicePitchPref()!==null?voicePitchPref():localPitchFor(null)}" oninput="$('#pvLbl').textContent=(+this.value).toFixed(2)" onchange="setCoachPitch(this.value);sampleVoice()" style="width:100%">
+      <input type="range" aria-label="Backup voice depth" min="${LOCAL_PITCH_FLOOR}" max="${LOCAL_PITCH_CEIL}" step="0.01" value="${voicePitchPref()!==null?voicePitchPref():localPitchFor(null)}" oninput="$('#pvLbl').textContent=(+this.value).toFixed(2)" onchange="setCoachPitch(this.value);sampleVoice()" style="width:100%">
       <div class="tiny muted" style="margin-top:4px">A device voice is pitch-SHIFTED rather than resynthesised, so moving far from 1.0 in either direction adds artifacts — the slider stays inside ${LOCAL_PITCH_FLOOR}-${LOCAL_PITCH_CEIL} for that reason.</div>
     </details>
     <div style="padding:8px 0 2px">
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">Speed</span><span class="tiny muted" id="rvLbl">${voiceRatePref(0.98).toFixed(2)}×</span></div>
-      <input type="range" aria-label="Coach speaking speed" min="${VOICE_RATE_MIN}" max="${VOICE_RATE_MAX}" step="0.05" value="${voiceRatePref(0.98)}" oninput="$('#rvLbl').textContent=(+this.value).toFixed(2)+'×'" onchange="setCoachRate(this.value);sampleVoice()" style="width:100%">
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">Backup voice speed</span><span class="tiny muted" id="rvLbl">${voiceRatePref(0.98).toFixed(2)}×</span></div>
+      <input type="range" aria-label="Backup voice speed" min="${VOICE_RATE_MIN}" max="${VOICE_RATE_MAX}" step="0.05" value="${voiceRatePref(0.98)}" oninput="$('#rvLbl').textContent=(+this.value).toFixed(2)+'×'" onchange="setCoachRate(this.value);sampleVoice()" style="width:100%">
     </div>
+    <div class="row" style="justify-content:space-between;padding:6px 0"><span class="muted sm">Hear the backup voice</span><button class="chip" onclick="testVoice()">▶ Test voice</button></div>
+    </details>
     <div style="padding:8px 0 2px">
       <div class="row" style="justify-content:space-between"><span class="tiny muted">Rep cadence <span style="opacity:.7">(sec / rep)</span></span><span class="tiny muted" id="rtLbl">${repTempoSetting().toFixed(1)}s</span></div>
       <input type="range" aria-label="Rep cadence in seconds per rep" min="${REP_TEMPO_MIN}" max="${REP_TEMPO_MAX}" step="0.5" value="${repTempoSetting()}" oninput="$('#rtLbl').textContent=(+this.value).toFixed(1)+'s'" onchange="setRepTempo(this.value)" style="width:100%">
       <div class="tiny muted" style="margin-top:4px">How fast the coach counts your reps during a guided set.</div>
     </div>
-    <div class="row" style="justify-content:space-between;padding:6px 0"><span class="muted sm">Hear a sample</span><button class="chip" onclick="testVoice()">▶ Test voice</button></div>
     <div class="divider" style="margin:10px 0"></div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Motivator <span class="tiny muted">· hype during sets</span></span><button class="chip ${STATE.settings.hype!==false?'on':''}"${pressed(STATE.settings.hype!==false)} onclick="toggleSetting('hype')">${STATE.settings.hype!==false?'On':'Off'}</button></div>
     <div style="padding:6px 0 2px"><div class="tiny muted" style="margin-bottom:5px">Coach persona</div>
       <select aria-label="Coach persona" onchange="setPersona(this.value)" style="width:100%;padding:10px;border-radius:10px;background:#141b26;color:#e8eef7;border:1px solid var(--line);font-size:14px">${personaOptionsHTML()}</select>
-      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="tiny muted"><b>Auto</b> rotates a random coach each exercise so the voice keeps changing — or pick one of the ${COACHES.length} (Drill Sergeant, Marine, Ultra, Viking, Cheer, A.I. Trainer, and more). They push you <b>during</b> the exercise, not just at the end.</span></div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="tiny muted"><b>Auto</b> picks a random coach for each exercise and gives every one of them a turn, even after you close the app — or pick one of the ${COACHES.length} (Drill Sergeant, Marine, Ultra, Viking, Cheer, A.I. Trainer, and more). They push you <b>during</b> the exercise, not just at the end.</span></div>
       <div class="row" style="justify-content:space-between;margin-top:8px"><span class="muted sm">Hear this coach</span><button class="chip" onclick="previewPersona()">▶ Preview</button></div>
     </div>
     <div class="divider" style="margin:10px 0"></div>
@@ -28234,7 +28052,7 @@ const BACKUP_STRIP=TRANSIENT_KEYS.concat(META_KEYS,['_restartUndo']);
 async function buildBackup(){
   // Never write the on-device API keys into a shareable backup file.
   const clone=JSON.parse(JSON.stringify(STATE));
-  if(clone.settings){delete clone.settings.azureKey;delete clone.settings.foodAiKey;}
+  if(clone.settings){dropOldVoice(clone.settings);delete clone.settings.foodAiKey;}
   BACKUP_STRIP.forEach(k=>{delete clone[k];});
   clone._photoData={};
   try{
@@ -28323,33 +28141,20 @@ async function shareBackup(){
    goes true to false, the AI food import stops working, and the only thing on
    screen is "Backup restored". Same class as every other fixed-one-instance
    entry in this file, so the rule now lives in ONE function that both paths ask
-   rather than in two that can drift.
-
-   The region travels WITH the key (v272, v276): a key pointed at a region it was
-   not issued for fails opaquely and names nothing. It is kept only when a key is
-   kept — on the import path the file carries a region of its own, and that one
-   should land when there is no key of ours for it to contradict. Re-normalised
-   on the way back for the same reason every other read of it is: a value stored
-   before that fix existed must not skip it. */
+   rather than in two that can drift. */
 /* The two one-step-back restores replace the WHOLE state with a snapshot taken
    earlier. The keys in it are the keys this device had THEN: a key entered
    since is wiped, and one cleared since comes back. A credential is a fact
-   about the device NOW, so these two take the device's current answer for all
-   three fields, including "none" (v541). */
+   about the device NOW, so these two take the device's current answer,
+   including "none" (v541). */
 function keepDeviceCredsExact(old){
   const s=(old&&old.settings)||{};
   if(!STATE.settings||typeof STATE.settings!=='object')STATE.settings={};
-  if(s.azureKey){STATE.settings.azureKey=s.azureKey;if(s.azureRegion)STATE.settings.azureRegion=s.azureRegion;}
-  else delete STATE.settings.azureKey;
   if(s.foodAiKey)STATE.settings.foodAiKey=s.foodAiKey;else delete STATE.settings.foodAiKey;
 }
 function carryDeviceCreds(old){
   const s=(old&&old.settings)||{};
   if(!STATE.settings)STATE.settings={};
-  if(s.azureKey){
-    STATE.settings.azureKey=s.azureKey;
-    if(s.azureRegion)STATE.settings.azureRegion=_azRegionNorm(s.azureRegion)||'eastus';
-  }
   if(s.foodAiKey)STATE.settings.foodAiKey=s.foodAiKey;
 }
 const IMPORT_MAX_BYTES=200*1024*1024;
@@ -28371,6 +28176,7 @@ function importData(e){
        listener and both restores exposed — see _jsonSafe for what that measured. */
     const p=_jsonSafe(r.result);
     if(!p||typeof p!=='object'||!p.version){toast('Not a CoreForge backup');return;}
+    dropOldVoice(p.settings);
     /* hardReset() — equally destructive to current progress — asks TWICE and
        tells the athlete to back up first. Restoring a backup replaces STATE
        just as completely and asked NOTHING: the wrong file (an old export, a
@@ -28478,6 +28284,7 @@ function undoCrossTab(){
   try{
     const p=_jsonSafe(raw);
     if(!p||typeof p!=='object')throw new Error('bad snapshot');
+    dropOldVoice(p.settings);
     const _dev=STATE;
     STATE=p;
     const _xtBefore=JSON.stringify(STATE),_xtOn=!!STATE.onboarded;
@@ -28527,6 +28334,7 @@ function undoImport(){
   try{
     const p=_jsonSafe(raw);
     if(!p||typeof p!=='object')throw new Error('bad snapshot');
+    dropOldVoice(p.settings);
     const _dev=STATE;
     STATE=p;
     const _uiBefore=JSON.stringify(STATE),_uiOn=!!STATE.onboarded;
@@ -28558,7 +28366,7 @@ function writeEraseCopy(){
   let str='';
   try{
     const c=JSON.parse(JSON.stringify(STATE));
-    if(c.settings){delete c.settings.azureKey;delete c.settings.foodAiKey;}
+    if(c.settings){dropOldVoice(c.settings);delete c.settings.foodAiKey;}
     TRANSIENT_KEYS.concat(META_KEYS).forEach(k=>{delete c[k];});
     str='{"at":'+Date.now()+',"state":'+JSON.stringify(c)+'}';
   }catch(e){return false;}
@@ -28613,6 +28421,7 @@ function undoErase(){
     raw=localStorage.getItem(ERASED_KEY);
     const p=_jsonSafe(raw).state;
     if(!p||typeof p!=='object'||Array.isArray(p))throw new Error('bad copy');
+    dropOldVoice(p.settings);
     const _dev=STATE;
     STATE=p;
     const before=JSON.stringify(STATE),on=!!STATE.onboarded;
@@ -28643,7 +28452,7 @@ function openErase(){
   _eraseNoUndo=false;
   const done=sessionsDoneCount(),ms=(STATE.measurements||[]).length,ph=(STATE.photos||[]).length;
   const days=Object.keys((STATE.nutrition&&STATE.nutrition.days)||{}).length;
-  const keys=!!(STATE.settings&&(STATE.settings.azureKey||STATE.settings.foodAiKey));
+  const keys=!!(STATE.settings&&STATE.settings.foodAiKey);
   openSheet(`<h3>Erase everything</h3>
     <div class="note info" style="margin:6px 0 12px"><b>Only want to begin the workouts again?</b> You do not need this. A restart keeps everything below.
       <button class="btn sm primary" style="width:100%;margin-top:10px" onclick="openRestart()">↺ Restart workouts from Day 1</button></div>
@@ -28655,7 +28464,7 @@ function openErase(){
       <li>${ms?plural(ms,'body measurement'):'Body measurements'} and ${ph?plural(ph,'progress photo'):'progress photos'}</li>
       <li>Personal bests, badges and app settings</li>
     </ul></div>
-    ${keys?`<div class="tiny muted" style="margin:8px 3px 0">Your saved API keys stay on this device.</div>`:''}
+    ${keys?`<div class="tiny muted" style="margin:8px 3px 0">Your saved Google Gemini API key stays on this phone.</div>`:''}
     <div class="section-label">Save a backup first</div>
     <button class="btn ghost sm" style="width:100%" onclick="shareBackup()">☁ Save to Google Drive or another app</button>
     <button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="exportData()">⬇ Download backup</button>
@@ -28696,13 +28505,13 @@ function hardReset(opts){
   // the undo copy names, which go with it (dropEraseCopy).
   prunePhotoBlobs(noUndo?[]:eraseCopyPhotoIds(),{snapshots:false});
   /* The pre-import snapshot is a COMPLETE copy of STATE, and unlike a backup
-     file it is not stripped — it carries azureKey and foodAiKey in plain text.
+     file it is not stripped — it carries foodAiKey in plain text.
      Leaving it behind made the old "This cannot be undone" false in the worst possible
      way: the Undo button was still offered on the freshly-erased app and handed
      the whole account, credentials included, back to whoever tapped it. This is
      still true and still applies here — the snapshot is erased below regardless
      of the API-key carry-forward next to it, because a stale full-STATE copy is
-     not the same thing as the two live credential fields. */
+     not the same thing as the live credential field. */
   try{localStorage.removeItem(PREIMPORT_KEY);}catch(e){}
   try{localStorage.removeItem(CROSSTAB_KEY);}catch(e){}
   /* Script-scope memory is per-tab and describes the run being erased, so
@@ -28712,18 +28521,11 @@ function hardReset(opts){
   clearTabScratch();
   /* API keys are a device credential, not athlete data — the key was typed once,
      into this browser, for this device, and never leaves it either way (the
-     export path already strips it, see exportData()). Re-typing a Gemini or
-     Azure key from scratch after erasing a season of training is real cost with
-     no safety upside, so they are carried across explicitly rather than by
-     skipping the wipe — STATE still becomes a genuine, complete DEFAULT_STATE()
-     first, so nothing else survives by accident.
-
-     azureRegion travels WITH azureKey, not on its own: a key with no region (or
-     the wrong one) is the exact "opaque WebSocket failure naming nothing" defect
-     already fixed once (v272) — keeping the key and losing its region would
-     silently reintroduce that failure on the very next premium-voice attempt.
-     Re-normalised on the way back in for the same reason it is on every other
-     read: a value carried from before that fix existed must not skip it. */
+     export path already strips it, see exportData()). Re-typing a Gemini key from
+     scratch after erasing a season of training is real cost with no safety upside,
+     so it is carried across explicitly rather than by skipping the wipe — STATE
+     still becomes a genuine, complete DEFAULT_STATE() first, so nothing else
+     survives by accident. */
   const _dev=STATE;
   STATE=DEFAULT_STATE();normalizeState();
   carryDeviceCreds(_dev);
@@ -29703,8 +29505,8 @@ function normalizeState(){
      carryDeviceCreds() only wins when this device already holds a key, so a
      file's junk lands on a phone that has none. Dropped, never coerced: a
      mangled key is not a key. */
-  ['foodAiKey','azureKey','azureRegion'].forEach(k=>{
-    if(STATE.settings[k]!==undefined&&typeof STATE.settings[k]!=='string')delete STATE.settings[k];});
+  if(STATE.settings.foodAiKey!==undefined&&typeof STATE.settings.foodAiKey!=='string')delete STATE.settings.foodAiKey;
+  dropOldVoice(STATE.settings);   // v560: retired, wherever it came from
   /* The foot-check log. Same shape as the five activity logs: a date the app
      does arithmetic on, a state that reaches innerHTML and decides whether the
      ruck ladder climbs. Membership on the state, a real date, and the row goes
@@ -30240,14 +30042,6 @@ function normalizeState(){
      is not an HH:MM clock time is both a broken input and an injection path
      out of a restored backup. */
   if(!/^\d{2}:\d{2}$/.test(String(STATE.settings.reminderTime||'')))STATE.settings.reminderTime='18:00';
-  /* Clean a stored region once rather than normalising it at every read
-     forever. The read site does it too — that is what protects an athlete who
-     is mid-session when this first runs — but leaving the junk in STATE means
-     it also travels in every backup they make from here on. */
-  if(STATE.settings.azureRegion!==undefined){
-    const _r=_azRegionNorm(STATE.settings.azureRegion);
-    if(_r!==STATE.settings.azureRegion)STATE.settings.azureRegion=_r||'eastus';
-  }
   if(STATE.settings.weeklyOn===undefined)STATE.settings.weeklyOn=true;
   if(!STATE.restDays||typeof STATE.restDays!=='object'||Array.isArray(STATE.restDays))STATE.restDays={};
   if(!STATE._opens||typeof STATE._opens!=='object'||Array.isArray(STATE._opens))STATE._opens={};
@@ -30648,7 +30442,7 @@ function validateData(){
      against a 10,000-step debt has to actually cover it. */
   /* Only the A.I. Trainer is allowed to sound synthetic — that is its whole
      character. Every other persona is a person, and past these limits Web
-     Speech and Azure both stop sounding like one: it reads as processed rather
+     Speech stops sounding like one: it reads as processed rather
      than deep, which is exactly the complaint that produced this rule. */
   try{
     COACHES.forEach(m=>{
@@ -30656,11 +30450,12 @@ function validateData(){
       if(typeof m.pitch==='number'&&m.pitch<0.42)
         errs.push('COACHES.'+m.id+': pitch '+m.pitch+' is below 0.42 — that range sounds robotic, not deep');
     });
-    Object.keys(COACH_NEURAL).forEach(k=>{
-      if(k==='robot')return;
-      const st=/(-?\d+(?:\.\d+)?)\s*st/.exec((COACH_NEURAL[k]||{}).pitch||'');
-      if(st&&parseFloat(st[1])<-2)
-        errs.push('COACH_NEURAL.'+k+': '+st[1]+'st is deeper than any other real voice — it will sound processed');
+    /* A recorded voice belongs to a real coach, and every exercise mask fits the
+       list it indexes. A stale mask would send Auto to a coach with no file. */
+    VOICE_ORDER.forEach(id=>{if(!COACHES.some(c=>c.id===id))errs.push('VOICE_ORDER names '+id+', who is not a coach');});
+    Object.keys(VOICE_COVER).forEach(k=>{
+      if(!/^[0-9a-f]+$/.test(VOICE_COVER[k])||VOICE_COVER[k].length>Math.ceil(VOICE_ORDER.length/4))errs.push('VOICE_COVER.'+k+' is not a mask over VOICE_ORDER');
+      if(k.slice(0,2)==='x-'&&!exKnown(k.slice(2)))errs.push('VOICE_COVER.'+k+' names an exercise that does not exist');
     });
   }catch(e){errs.push('persona pitch check threw: '+e);}
   JACK_LEVELS.forEach((b,i)=>{
@@ -30988,7 +30783,8 @@ async function boot(){
 
      A value that was PRESENT and is now different, or gone, is a real repair
      and still says so. */
-  if(flagRepairs(_beforeNorm,_wasOnboarded).changed)save();
+  if(flagRepairs(_beforeNorm,_wasOnboarded).changed||_hadOldVoice)save();   // the save is what takes the old key off this phone
+  scrubOldVoice();
   sweepEraseCopy();   // v553
   // request durable storage so an installed PWA keeps data
   checkStoragePersist();

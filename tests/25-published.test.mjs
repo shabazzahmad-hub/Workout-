@@ -151,7 +151,7 @@ export default async function run() {
   }
 
   /* ---- drive the published copy ------------------------------------------ */
-  const { srv, port } = await serve(out);
+  const { srv, port } = await serve(out, { voices: true });   // exactly as published, recordings included
   const { browser, page, errors } = await launch(port);
   try {
     const served = await page.evaluate(async () => (await (await fetch('./index.html', { cache: 'no-store' })).text()).length);
@@ -195,7 +195,7 @@ export default async function run() {
       });
 
       const sheets = ['openBuilder', 'openSpecial', 'openHoldTests', 'openMobility', 'openGrocery',
-        'openCoachVoices', 'openRestSheet', 'openForcePrep', 'openCombat', 'openEndurance',
+        'openCoachVoices', 'openCast', 'openRestSheet', 'openForcePrep', 'openCombat', 'openEndurance',
         'openSkipping', 'openTDEE', 'openStandards', 'openFoodSearch', 'openQuickAdd'];
       const sheetBad = [];
       for (const s of sheets) {

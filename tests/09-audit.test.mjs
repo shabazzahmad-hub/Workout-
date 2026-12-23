@@ -382,7 +382,7 @@ export default async function run() {
     try { await exportData(); } finally { window.Blob = realBlob; HTMLAnchorElement.prototype.click = realClick; }
     const parsed = JSON.parse(captured);
     o.carriesPhoto = !!(parsed._photoData && parsed._photoData.p1 === px);
-    o.stillStripsKeys = !(parsed.settings && (parsed.settings.azureKey || parsed.settings.foodAiKey));
+    o.stillStripsKeys = !(parsed.settings && parsed.settings.foodAiKey);
     // and a restore puts the bytes back where hydratePhotos() looks
     await idbDel('ph_p1');
     o.goneBeforeRestore = (await idbGet('ph_p1')) === null;
@@ -635,20 +635,13 @@ export default async function run() {
   // ---- the API key survives being saved -------------------------------------
   const key = await page.evaluate(() => {
     const o = {};
-    /* _neuralCacheClear() called itself. The RangeError threw before
-       saveAzureKey() reached save(), so the key worked for one session and was
-       silently gone on the next launch. */
-    try { _neuralCacheClear(); o.clearOk = true; } catch (e) { o.clearOk = false; }
-    saveAzureKey('testkey123');
-    o.persisted = JSON.parse(localStorage.getItem('coreforge.v1')).settings.azureKey === 'testkey123';
-    // clearAzureKey() asks for confirmation, which headless auto-dismisses
-    const realConfirm = window.confirm; window.confirm = () => true;
-    try { clearAzureKey(); } finally { window.confirm = realConfirm; }
-    o.cleared = !JSON.parse(localStorage.getItem('coreforge.v1')).settings.azureKey;
+    setFoodAiKey('testkey123');
+    o.persisted = JSON.parse(localStorage.getItem('coreforge.v1')).settings.foodAiKey === 'testkey123';
+    setFoodAiKey('');
+    o.cleared = !JSON.parse(localStorage.getItem('coreforge.v1')).settings.foodAiKey;
     return o;
   });
-  t.ok('clearing the voice cache does not blow the stack', key.clearOk, key);
-  t.ok('so a saved voice key actually persists', key.persisted, key);
+  t.ok('a saved key actually persists', key.persisted, key);
   t.ok('and can be cleared again', key.cleared, key);
 
   // ---- the coaching fixes ---------------------------------------------------
@@ -6756,7 +6749,7 @@ export default async function run() {
       });
       ['openSettings', 'openMealPlan', 'openProfileEdit', 'openForcePrep', 'openEndurance',
        'openCombat', 'openSpecial', 'openBuilder', 'openQuickAdd', 'openTDEE', 'openRestSheet',
-       'openMobility', 'openHealthCheck', 'openClearance', 'openStrengthStd', 'openCoachVoices',
+       'openMobility', 'openHealthCheck', 'openClearance', 'openStrengthStd', 'openCoachVoices', 'openCast',
        'openSkipping', 'openGrip'].forEach(fn => {
         try {
           if (typeof window[fn] === 'function') {

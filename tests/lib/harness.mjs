@@ -27,7 +27,15 @@ const TYPES = {
    the client. Service-worker fetches are not visible to Playwright's route
    interception, so a test that wants the worker to see a 500 has to get it from
    a real server. srv.fail500(pathSuffix) turns it on; srv.failClear() off. */
-export async function serve(root = SERVE_ROOT) {
+/* THE RECORDED VOICES ARE LEFT OUT UNLESS A SUITE ASKS FOR THEM (v560). Every
+   suite older than that asserts on what the phone's own voice says, through a
+   fake speechSynthesis — so they are served a page that lists no recordings, which
+   is exactly what a phone that cannot reach one falls back to. Suite 37 passes
+   { voices: true } and drives the page as published. */
+const noVoices = html => html.replace(/VOICE_ORDER=\[[^\]]*\]/, 'VOICE_ORDER=[]')
+  .replace(/VOICE_WOMEN=\[[^\]]*\]/, 'VOICE_WOMEN=[]').replace(/VOICE_COVER=\{[^}]*\}/, 'VOICE_COVER={}');
+
+export async function serve(root = SERVE_ROOT, { voices = false } = {}) {
   let fail = null;
   /* How many times each path reached the ORIGIN (v549). A request the service
      worker answers from its cache never gets here, so this is the one count
@@ -52,7 +60,7 @@ export async function serve(root = SERVE_ROOT) {
     fs.readFile(file, (e, d) => {
       if (e) { rs.statusCode = 404; rs.end('not found'); return; }
       rs.setHeader('content-type', TYPES[path.extname(file)] || 'text/plain');
-      rs.end(d);
+      rs.end(!voices && file === path.join(root, 'index.html') ? noVoices(d.toString('utf8')) : d);
     });
   });
   srv.fail500 = suffix => { fail = suffix; };

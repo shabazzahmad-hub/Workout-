@@ -107,7 +107,7 @@ export const SCREENS = `window.__screens = [
   ['Settings', '#main', () => go('guide')], ['top bar', '.topbar', () => go('today')], ['bottom bar', '.nav', () => go('today')],
   ...Object.entries({ 'exercise info': () => openExerciseInfo('pushup'), 'swap': () => openSwapSheet(buildSession(17).main[0].exId),
     readiness: openReadiness, restart: openRestart, erase: openErase, 'hiit list': openHiitChooser, 'quick list': openQuickList, ruck: openRuck, grip: openGrip,
-    skipping: openSkipping, mobility: openMobility, builder: openBuilder, brief: openBrief, 'rest day': openRestSheet, coaches: openCoachVoices, tdee: openTDEE,
+    skipping: openSkipping, mobility: openMobility, builder: openBuilder, brief: openBrief, 'rest day': openRestSheet, coaches: openCoachVoices, 'hear the coaches': openCast, tdee: openTDEE,
     standards: openStandards, 'food search': openFoodSearch, 'quick add': () => openQuickAdd(), grocery: openGrocery, report: openReport, 'session detail': () => openSessionDetail(3),
     clearance: openClearance, 'force test': openForcePrep, endurance: openEndurance, combat: openCombat, special: openSpecial, 'exercise timer': () => openExerciseTimer(buildSession(17).main[0].exId),
   }).map(([k, f]) => ['pop-up ' + k, '#sheet', () => { go('today'); f(); }, () => closeSheet()]),

@@ -18,7 +18,7 @@ export default async function run() {
   const { browser, page, errors } = await launch(port);
   await seedAthlete(page);
 
-  const SECRETS = ['Zqxname Quill', 'ZQXFOOD', '123.4', 'AZKEY-ZQX-123', 'GEMKEY-ZQX-456'];
+  const SECRETS = ['Zqxname Quill', 'ZQXFOOD', '123.4', 'GEMKEY-ZQX-456'];
 
   /* ---- the route: Settings has a button, and it opens the sheet ---------- */
   const route = await page.evaluate(async (SECRETS) => {
@@ -27,8 +27,7 @@ export default async function run() {
     STATE.nutrition.weightKg = 123.4;
     STATE.measurements = [{ date: todayISO(), weight: 123.4 }];
     { const d = nutToday(); d.food = d.food || []; } nutToday().food.push({ name: SECRETS[1], kcal: 500, p: 30, c: 40, f: 20, meal: 'l', at: Date.now() });
-    STATE.settings.azureKey = SECRETS[3];
-    STATE.settings.foodAiKey = SECRETS[4];
+    STATE.settings.foodAiKey = SECRETS[3];
     save();
     _appErrors = [];
     go('guide');
@@ -78,7 +77,7 @@ export default async function run() {
   /* GUARD: the secrets really are in the athlete's data, or "absent from the
      report" is satisfied by a seed that never landed. */
   SECRETS.slice(0, 2).forEach(sv => t.ok('guard: the seeded value is really stored: ' + sv, route.state.includes(sv), sv));
-  t.ok('guard: both API keys are really on this device', route.state.includes(SECRETS[3]) && route.state.includes(SECRETS[4]), '');
+  t.ok('guard: the API key is really on this device', route.state.includes(SECRETS[3]), '');
   SECRETS.forEach(sv => {
     t.ok('the preview does not carry ' + sv, !route.previewTyped.includes(sv), sv);
     t.ok('and the address the browser is sent to does not carry it either', !decodeURIComponent(route.url).includes(sv), sv);

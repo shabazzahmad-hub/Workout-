@@ -196,40 +196,6 @@ export default async function run() {
     }
   }
 
-  /* ---- the neural path means the same thing by "Deep" ------------------- */
-  {
-    const r = await page.evaluate(() => {
-      const out = {};
-      ['deep', 'mid', 'bright'].forEach(k => {
-        STATE.settings.voiceTone = k;
-        out[k] = { fromMinus2: neuralPitchFor('-2st'), fromNone: neuralPitchFor(null) };
-      });
-      STATE.settings.voiceTone = 'mid';
-      out.midOnNeutralIsOmitted = neuralPitchFor(null) === null;   // "0st" is invalid SSML
-      /* Read the SSML the request actually sends, not just neuralPitchFor() in
-         isolation — checking only that the string "builds" let a mutation that
-         bypassed the shift entirely go unnoticed. */
-      STATE.settings.voiceTone = 'deep';
-      out.ssmlDeep = neuralSSML('go', { v: 'x', pitch: '-2st' });
-      STATE.settings.voiceTone = 'bright';
-      out.ssmlBright = neuralSSML('go', { v: 'x', pitch: '-2st' });
-      STATE.settings.voiceTone = 'mid';
-      out.ssml = neuralSSML('go', { v: 'x', pitch: '-2st' });
-      return out;
-    });
-    t.eq('Deep pushes a -2st persona further down', r.deep.fromMinus2, '-4st');
-    t.eq('Mid leaves it where the persona put it', r.mid.fromMinus2, '-2st');
-    t.eq('Bright brings it back to neutral, and omits the tag', r.bright.fromMinus2, null);
-    t.ok('a neutral persona is omitted rather than emitting an invalid 0st',
-      r.midOnNeutralIsOmitted, r);
-    t.ok('the SSML still builds', /<speak/.test(r.ssml) && /<voice/.test(r.ssml), r.ssml);
-    t.ok('and the SSML that gets SENT carries the Deep shift',
-      /pitch="-4st"/.test(r.ssmlDeep), r.ssmlDeep);
-    t.ok('Mid sends the persona\'s own value', /pitch="-2st"/.test(r.ssml), r.ssml);
-    t.ok('Bright drops the prosody pitch entirely rather than sending 0st',
-      !/pitch=/.test(r.ssmlBright), r.ssmlBright);
-  }
-
   /* ---- and it is reachable in Settings ---------------------------------- */
   {
     const r = await page.evaluate(async () => {
@@ -256,18 +222,12 @@ export default async function run() {
     const r = await page.evaluate(() => {
       const belowLine = COACHES.filter(c => c.id !== 'robot'
         && typeof c.pitch === 'number' && c.pitch < 0.42).map(c => [c.id, c.pitch]);
-      const neuralDeep = Object.keys(COACH_NEURAL).filter(k => {
-        if (k === 'robot') return false;
-        const m = /(-?\d+(?:\.\d+)?)\s*st/.exec((COACH_NEURAL[k] || {}).pitch || '');
-        return m && parseFloat(m[1]) < -2;
-      });
       delete STATE.settings.voicePitch; STATE.settings.voiceTone = 'mid';
       const strongman = COACHES.find(c => c.id === 'strongman');
       return {
-        belowLine, neuralDeep,
+        belowLine,
         robotExempt: (COACHES.find(c => c.id === 'robot') || {}).pitch < 0.42,
         strongmanHeard: localPitchFor(strongman),
-        strongmanNeural: (COACH_NEURAL.strongman || {}).pitch,
         floor: LOCAL_PITCH_FLOOR,   // read from the page; not in Node scope
         validator: validateData().length,
       };
@@ -282,34 +242,28 @@ export default async function run() {
       const _err = console.error; console.error = () => {};
       const hit = re => validateData().filter(m => re.test(m));
       const g = COACHES.find(c => c.id === 'gunny');
-      const localWas = g.pitch, neuralWas = COACH_NEURAL.strongman.pitch;
+      const localWas = g.pitch;
       const robot = COACHES.find(c => c.id === 'robot');
       try {
         g.pitch = 0.3;
         const local = hit(/COACHES\.gunny.*robotic/);
         g.pitch = localWas;
-        COACH_NEURAL.strongman.pitch = '-4st';
-        const neural = hit(/COACH_NEURAL\.strongman.*processed/);
-        COACH_NEURAL.strongman.pitch = neuralWas;
         // the exemption is a real carve-out, not an accident of ordering
-        const robotNoise = hit(new RegExp('COACHES\\.robot|COACH_NEURAL\\.robot'));
-        return { local, neural, robotNoise, robotPitch: robot.pitch, clean: validateData().length };
+        const robotNoise = hit(/COACHES\.robot/);
+        return { local, robotNoise, robotPitch: robot.pitch, clean: validateData().length };
       } finally {
-        g.pitch = localWas; COACH_NEURAL.strongman.pitch = neuralWas;
+        g.pitch = localWas;
         console.error = _err;
       }
     });
     t.eq('the validator catches a persona dropped into the robotic range',
       guard.local.length, 1, guard);
-    t.eq('and catches a neural pitch pushed past -2st', guard.neural.length, 1, guard);
-    t.eq('the A.I. Trainer is exempt from both', guard.robotNoise, []);
+    t.eq('the A.I. Trainer is exempt from it', guard.robotNoise, []);
     t.eq('and everything is put back', guard.clean, 0);
     t.eq('no real-voice persona sits in the robotic range', r.belowLine, []);
-    t.eq('and none is deeper than -2st on the neural path', r.neuralDeep, []);
     t.ok('the A.I. Trainer is still deliberately synthetic', r.robotExempt, r);
     t.ok('Strongman now speaks in a human range',
       r.strongmanHeard >= r.floor && r.strongmanHeard <= 1.40, r);
-    t.eq('and its neural pitch is in line with the other deep coaches', r.strongmanNeural, '-2st');
     t.eq('the validator is clean', r.validator, 0);
   }
 
@@ -354,121 +308,6 @@ export default async function run() {
     t.eq('and the label follows', r.label106, '106 BPM');
     t.eq('and the slider follows', r.sliderValue, 106);
     t.eq('and it is actually stored', r.stored, 106);
-  }
-
-  /* ---- the neural path must never hang the coach into silence (v256) ------
-     Found auditing the same defect class as the Gemini timeout the athlete
-     hit live: an external call with no bound, whose failure mode is silence.
-     Worse here than there. A <script> request that STALLS rather than fails
-     fires neither onload nor onerror, so _sdkPromise never settles, so
-     _sdkSynthesize never settles, so neuralSpeak()'s .catch never runs and
-     onFail() — the device-voice fallback — never fires. And _sdkPromise is
-     memoised, so the coach stays silent for the REST of the session, in a
-     feature whose entire premise is hands-free. Both bounds are real
-     parameters so a check can pass a short one. */
-  {
-    // a request that never fulfills — a true stall, not a fast rejection
-    await page.route('https://aka.ms/**', () => {});
-    const r = await page.evaluate(async () => {
-      const hadSDK = window.SpeechSDK; delete window.SpeechSDK;
-      const t0 = Date.now();
-      let out;
-      try { await loadSpeechSDK(400); out = { threw: false }; }
-      catch (e) { out = { threw: true, ms: Date.now() - t0, msg: String(e.message || e) }; }
-      /* It must also be RETRYABLE. The onerror path already cleared
-         _sdkPromise for exactly this reason; a timeout that rejected without
-         clearing would leave every later call awaiting the same dead promise
-         — silence for the rest of the session, which is the actual defect.
-
-         The discriminator is TIME, not outcome. An already-rejected promise
-         rejects again the instant it is awaited, so "did it reject twice?"
-         is true whether or not _sdkPromise was cleared — that version of
-         this check passed against a mutant that deliberately left it wedged.
-         A CLEARED promise makes a genuinely new attempt and has to sit out
-         the bound again; a wedged one returns the dead promise immediately. */
-      const t1 = Date.now();
-      try { await loadSpeechSDK(400); } catch (e) {}
-      out.secondMs = Date.now() - t1;
-      if (hadSDK) window.SpeechSDK = hadSDK;
-      return out;
-    });
-    await page.unroute('https://aka.ms/**');
-    t.ok('a stalled Speech SDK load rejects instead of hanging forever', r.threw, r);
-    t.ok('close to the requested bound, not the browser\'s own', r.ms < 3000, r);
-    t.ok('with a message that reads as a timeout', /timed out/i.test(r.msg || ''), r);
-    t.ok('and the dead promise is cleared so a later cue really re-attempts, rather than instantly re-rejecting forever',
-      r.secondMs >= 200, r);
-  }
-  {
-    /* The second hang path: the SDK loaded fine, but speakSsmlAsync talks over
-       a WebSocket and a stalled socket calls NEITHER callback. Stub the SDK so
-       loadSpeechSDK() short-circuits and only the synth bound is under test. */
-    const r = await page.evaluate(async () => {
-      const hadSDK = window.SpeechSDK;
-      let closed = false;
-      window.SpeechSDK = {
-        SpeechConfig: { fromSubscription: () => ({}) },
-        SpeechSynthesisOutputFormat: { Audio24Khz48KBitRateMonoMp3: 1 },
-        ResultReason: { SynthesizingAudioCompleted: 1 },
-        SpeechSynthesizer: function () {
-          this.speakSsmlAsync = () => {};            // never calls back — a stalled socket
-          this.close = () => { closed = true; };
-        },
-      };
-      const t0 = Date.now();
-      let out;
-      try { await _sdkSynthesize('<speak/>', {}, 400); out = { threw: false }; }
-      catch (e) { out = { threw: true, ms: Date.now() - t0, msg: String(e.message || e) }; }
-      out.closedOnTimeout = closed;
-      if (hadSDK) window.SpeechSDK = hadSDK; else delete window.SpeechSDK;
-      return out;
-    });
-    t.ok('a stalled synthesis rejects instead of hanging forever', r.threw, r);
-    t.ok('close to the requested bound', r.ms < 3000, r);
-    t.ok('with a message that reads as a timeout', /timed out/i.test(r.msg || ''), r);
-    t.ok('and the synthesizer is closed rather than leaked', r.closedOnTimeout, r);
-  }
-  {
-    /* The whole point of bounding these is that the DEVICE voice takes over —
-       a rejection nothing listens to is the same silence with better logging.
-       Drive the real neuralSpeak() and prove onFail actually runs. Uses a
-       synth that FAILS immediately rather than one that stalls: the rejection
-       path is identical from neuralSpeak's side, and it does not require
-       sitting out the production 10s bound to observe. */
-    const r = await page.evaluate(async () => {
-      const hadSDK = window.SpeechSDK;
-      window.SpeechSDK = {
-        SpeechConfig: { fromSubscription: () => ({}) },
-        SpeechSynthesisOutputFormat: { Audio24Khz48KBitRateMonoMp3: 1 },
-        ResultReason: { SynthesizingAudioCompleted: 1 },
-        SpeechSynthesizer: function () {
-          this.speakSsmlAsync = (ssml, ok, bad) => setTimeout(() => bad('socket closed'), 10);
-          this.close = () => {};
-        },
-      };
-      const keep = { on: STATE.settings.neuralOn, k: STATE.settings.azureKey, r: STATE.settings.azureRegion };
-      STATE.settings.neuralOn = true; STATE.settings.azureKey = 'test'; STATE.settings.azureRegion = 'eastus';
-      let fellBack = false;
-      const handled = neuralSpeak('Three. Two. One.', null, () => { fellBack = true; });
-      await new Promise(res => setTimeout(res, 400));
-      Object.assign(STATE.settings, { neuralOn: keep.on, azureKey: keep.k, azureRegion: keep.r });
-      if (hadSDK) window.SpeechSDK = hadSDK; else delete window.SpeechSDK;
-      return { handled, fellBack };
-    });
-    t.ok('neuralSpeak accepts the utterance when a key is configured', r.handled, r);
-    t.ok('and a failed synthesis hands the line to the device voice, not to silence', r.fellBack, r);
-  }
-  {
-    // the production defaults are real bounds, read back as values
-    const v = await page.evaluate(() => ({
-      sdk: (loadSpeechSDK.toString().match(/ms\|\|(\w+)/) || [])[1],
-      synth: (_sdkSynthesize.toString().match(/ms\|\|(\w+)/) || [])[1],
-      sdkVal: typeof SPEECH_SDK_TIMEOUT_MS === 'number' ? SPEECH_SDK_TIMEOUT_MS : null,
-      synthVal: typeof SPEECH_SYNTH_TIMEOUT_MS === 'number' ? SPEECH_SYNTH_TIMEOUT_MS : null,
-    }));
-    t.ok('the SDK load has a real default bound', v.sdkVal > 0 && v.sdkVal <= 30000, v);
-    t.ok('and so does one synthesis', v.synthVal > 0 && v.synthVal <= 30000, v);
-    t.ok('both are actually wired to their parameter, not ignored', !!v.sdk && !!v.synth, v);
   }
 
   /* ---- the default tone must not land any coach in the artifact zone ------
@@ -548,217 +387,6 @@ export default async function run() {
       r.deepestStillDeeper, r);
   }
 
-  /* ---- the region field, and the space that breaks it ------------------- */
-  {
-    const r = await page.evaluate(() => {
-      const keep = STATE.settings.azureRegion;
-      const out = {};
-      /* The Azure portal shows "East US". `.trim().toLowerCase()` — what this
-         used to do — leaves the interior space, and "east us" is not a region:
-         it fails as an opaque WebSocket error with nothing naming the cause. */
-      setAzureRegion('East US'); out.portalStyle = STATE.settings.azureRegion;
-      setAzureRegion('  westeurope  '); out.padded = STATE.settings.azureRegion;
-      setAzureRegion(''); out.emptyFallsBack = STATE.settings.azureRegion;
-      out.knownReal = azRegionKnown('eastus');
-      out.knownPortalStyle = azRegionKnown('East US');
-      out.knownJunk = azRegionKnown('nowhereland');
-      // guard: the set is a real list, not an empty one that answers no to all
-      out.setSize = AZ_SPEECH_REGIONS.size;
-      STATE.settings.azureRegion = keep;
-      return out;
-    });
-    t.ok('guard: the region list is really populated', r.setSize > 20, r);
-    t.eq('a region copied from the portal keeps its space out', r.portalStyle, 'eastus', r);
-    t.eq('surrounding padding is still stripped', r.padded, 'westeurope', r);
-    t.eq('an empty region falls back rather than sticking', r.emptyFallsBack, 'eastus', r);
-    t.ok('a real region is recognised', r.knownReal, r);
-    t.ok('and recognised through the portal spelling too', r.knownPortalStyle, r);
-    t.ok('an invented region is not', r.knownJunk === false, r);
-  }
-
-  /* ---- the diagnostic's three stages each blame the right thing ---------
-     The value here is entirely in the SEPARATION. A single test button cannot
-     tell a blocked CDN from a bad key from a bad voice name, and this sandbox
-     cannot reach Azure at all, so the staging is the only diagnosis there is.
-     Each block forces exactly one stage to fail and requires the verdict to
-     name that stage's cause and NOT the others'. */
-  const runDiag = (page, opts) => page.evaluate(async o => {
-    const keep = {
-      on: STATE.settings.neuralOn, key: STATE.settings.azureKey,
-      region: STATE.settings.azureRegion,
-      load: window.loadSpeechSDK, synth: window._sdkSynthesize,
-      play: window._neuralPlay, online: navigator.onLine,
-    };
-    STATE.settings.neuralOn = true;
-    STATE.settings.azureKey = 'test-key';
-    STATE.settings.azureRegion = o.region || 'eastus';
-    const seen = [];
-    window._neuralPlay = () => {};
-    try {
-      Object.defineProperty(navigator, 'onLine', { value: !o.offline, configurable: true });
-    } catch (e) {}
-    window.loadSpeechSDK = () => o.sdkFails
-      ? Promise.reject(new Error('SDK load failed'))
-      : Promise.resolve({});
-    window._sdkSynthesize = (ssml, cfg) => {
-      seen.push({ ssml, v: cfg && cfg.v, style: cfg && cfg.style });
-      const n = seen.length;
-      if (o.failStage === n) return Promise.reject(new Error(o.failMsg || 'boom'));
-      return Promise.resolve(new ArrayBuffer(2048));
-    };
-    try { await runNeuralDiagnostic(); } catch (e) {}
-    const el = document.querySelector('#nDiagOut');
-    const html = el ? el.innerHTML : '';
-    const text = el ? el.innerText : '';
-    STATE.settings.neuralOn = keep.on; STATE.settings.azureKey = keep.key;
-    STATE.settings.azureRegion = keep.region;
-    window.loadSpeechSDK = keep.load; window._sdkSynthesize = keep.synth;
-    window._neuralPlay = keep.play;
-    /* PUT THE PROPERTY BACK, NOT A VALUE. defineProperty creates an OWN
-       property that shadows Navigator.prototype's live getter; writing another
-       fixed value leaves the shadow in place, so the page stops tracking the
-       real connection for the rest of the suite and offline emulation goes
-       unseen. Deleting the own property re-exposes the getter. */
-    try { delete navigator.onLine; } catch (e) {}
-    try { closeSheet(); } catch (e) {}
-    return { html, text, seen, calls: seen.length };
-  }, opts);
-
-  {
-    const r = await runDiag(page, {});
-    t.ok('guard: a clean run really reached all three stages', r.calls === 2, r.seen);
-    t.ok('a working setup says so', /working/i.test(r.text), r.text.slice(0, 200));
-    /* Stage 2 is only diagnostic BECAUSE it is plain. If it carried the coach's
-       style or pitch, a failure there would no longer isolate key/region — the
-       exact merge that would quietly destroy the whole point of staging. */
-    t.ok('the key/region stage speaks with no style and no pitch',
-      !!r.seen[0] && !r.seen[0].style && !/prosody|express-as/.test(r.seen[0].ssml), r.seen[0]);
-    t.ok('and the coach stage does carry the coach\'s own voice',
-      !!r.seen[1] && !!r.seen[1].v, r.seen[1]);
-  }
-  {
-    const r = await runDiag(page, { sdkFails: true });
-    t.ok('a blocked voice engine is blamed on the connection',
-      /connection|network/i.test(r.text), r.text.slice(0, 240));
-    t.ok('and explicitly NOT on the key or the region',
-      /not your key|not the key/i.test(r.text), r.text.slice(0, 240));
-    t.eq('nothing is sent to Microsoft when the engine never loaded', r.calls, 0, r.seen);
-  }
-  {
-    const r = await runDiag(page, { failStage: 1, failMsg: '401 Unauthorized' });
-    t.ok('a rejected key is named as the key', /key was rejected/i.test(r.text), r.text.slice(0, 240));
-    t.eq('and the coach stage is never reached', r.calls, 1, r.seen);
-  }
-  {
-    const r = await runDiag(page, { failStage: 1, failMsg: '1006 websocket closed' });
-    t.ok('a refused connection points at the region', /region/i.test(r.text), r.text.slice(0, 240));
-    t.ok('and does not claim the key was rejected',
-      !/key was rejected/i.test(r.text), r.text.slice(0, 240));
-  }
-  {
-    /* The one verdict the old single-shot test could never produce: the
-       athlete's credentials are provably fine and the fault is ours. */
-    const r = await runDiag(page, { failStage: 2, failMsg: 'bad voice name' });
-    t.eq('the coach stage really was the one that failed', r.calls, 2, r.seen);
-    t.ok('a bad coach voice clears the key and region by name',
-      /key and region are/i.test(r.text) && /fine/i.test(r.text), r.text.slice(0, 260));
-    t.ok('and says it is an app bug rather than something to re-type',
-      /app bug/i.test(r.text), r.text.slice(0, 260));
-  }
-  {
-    const r = await runDiag(page, { offline: true });
-    t.ok('offline is answered without touching the network', /offline/i.test(r.text), r.text.slice(0, 200));
-    t.eq('and nothing is sent', r.calls, 0, r.seen);
-  }
-  {
-    const r = await runDiag(page, { region: 'atlantisnorth' });
-    t.ok('an unrecognised region is called out before anything is tried',
-      /not one I recognise/i.test(r.text), r.text.slice(0, 240));
-  }
-  {
-    /* The portal spelling is NOT the unrecognised case — it normalises to a
-       real region and must run clean, or the warning would cry wolf at the
-       single most common way this field gets filled in. */
-    const r = await runDiag(page, { region: 'East US' });
-    t.ok('the portal spelling is not treated as unknown',
-      !/not one I recognise/i.test(r.text), r.text.slice(0, 240));
-    t.ok('and still reaches a working verdict', /working/i.test(r.text), r.text.slice(0, 240));
-  }
-
-  /* ---- a region stored before the fix must still SPEAK -------------------
-     Repairing the write path alone leaves every existing install broken, so
-     the value has to be normalised where it is actually spent. This reads the
-     region handed to the SDK rather than the one held in STATE — measuring the
-     payload, not the container. */
-  {
-    const r = await page.evaluate(async () => {
-      const keep = { region: STATE.settings.azureRegion, key: STATE.settings.azureKey, load: window.loadSpeechSDK };
-      STATE.settings.azureKey = 'test-key';
-      STATE.settings.azureRegion = 'east us';        // a legacy stored value
-      let handed = null;
-      window.loadSpeechSDK = () => Promise.resolve({
-        SpeechConfig: { fromSubscription: (k, reg) => { handed = reg; return {}; } },
-        SpeechSynthesisOutputFormat: { Audio24Khz48KBitRateMonoMp3: 1 },
-        SpeechSynthesizer: function () { this.speakSsmlAsync = (s, ok) => ok({ reason: 1, audioData: null }); this.close = () => {}; },
-        ResultReason: { SynthesizingAudioCompleted: 99 },
-      });
-      try { await _sdkSynthesize('<speak/>', { v: 'x' }, 2000); } catch (e) {}
-      STATE.settings.azureRegion = keep.region; STATE.settings.azureKey = keep.key;
-      window.loadSpeechSDK = keep.load;
-      return { handed };
-    });
-    t.eq('a legacy "east us" still reaches Azure as a real region', r.handed, 'eastus', r);
-  }
-
-  /* ---- and normalizeState cleans it out of STATE, so backups stay clean -- */
-  {
-    const r = await page.evaluate(() => {
-      const keep = STATE.settings.azureRegion;
-      STATE.settings.azureRegion = 'East US';
-      normalizeState();
-      const after = STATE.settings.azureRegion;
-      STATE.settings.azureRegion = keep;
-      return { after };
-    });
-    t.eq('normalizeState repairs a stored region', r.after, 'eastus', r);
-  }
-
-  /* ---- the setup steps get out of the way once the key is saved ---------
-     Read the RENDERED <details>, not the source. A source scan cannot tell
-     "collapsed" from "deleted", and deleting them would be the wrong fix — a
-     key can be removed, and the steps have to come back. */
-  {
-    const r = await page.evaluate(() => {
-      const keep = { on: STATE.settings.neuralOn, key: STATE.settings.azureKey, tab: TAB };
-      const read = () => {
-        renderGuide();
-        const v = document.querySelector('#v-guide');
-        const els = [...v.querySelectorAll('details')]
-          .filter(d => /portal\.azure\.com/.test(d.innerHTML));
-        return {
-          found: els.length,
-          open: els.length === 1 ? !!els[0].open : null,
-          hasSteps: els.length === 1 && /Keys and Endpoint/.test(els[0].innerHTML),
-        };
-      };
-      STATE.settings.neuralOn = true;
-      STATE.settings.azureKey = '';
-      const noKey = read();
-      STATE.settings.azureKey = 'a-saved-key';
-      const saved = read();
-      STATE.settings.neuralOn = keep.on; STATE.settings.azureKey = keep.key;
-      go(keep.tab);
-      return { noKey, saved };
-    });
-    t.eq('guard: the setup steps render exactly once with no key', r.noKey.found, 1, r);
-    t.eq('guard: and exactly once with a key too', r.saved.found, 1, r);
-    t.ok('with no key the steps are open where they are needed', r.noKey.open === true, r);
-    t.ok('once a key is saved they fold away', r.saved.open === false, r);
-    /* Folded, not gone — a key can be removed and the steps have to be there
-       for the next person who needs them. */
-    t.ok('and they are still there to open', r.saved.hasSteps, r);
-  }
-
   /* ---- the baseline battery gets one steady voice ----------------------
      Auto rolls a new coach at every timer start, so a ten-test battery met
      ten different personas during the one session where the athlete is
@@ -782,7 +410,7 @@ export default async function run() {
       /* Outside the battery, auto must still rotate — pinning the voice
          everywhere is the over-eager version of this fix. */
       const outside = [];
-      for (let i = 0; i < 6; i++) { autoRoll(); outside.push(currentPersona().id); }
+      for (const k of Object.keys(EX).slice(0, 6)) { autoRoll(k); outside.push(currentPersona().id); }
       return { seen, outside, unique: [...new Set(seen)].length,
         outsideUnique: [...new Set(outside)].length };
     });
@@ -839,14 +467,14 @@ export default async function run() {
       fake(['Samantha', 'Daniel', 'Karen', 'Alex', 'Moira', 'Fred']);
       STATE.settings.voiceName = 'Samantha';
       const forced = voiceCheckHTML();
-      o.forcedNamed = /Every coach is using one voice/.test(forced) && /Samantha/.test(forced);
+      o.forcedNamed = /Every coach has the same backup voice/.test(forced) && /Samantha/.test(forced);
       o.forcedOffersFix = /setCoachVoice\(''\)/.test(forced);
       o.diagForced = voiceDiag().forced;
       /* It has to say so even BEFORE the device has loaded its voice list —
          which is exactly the state an athlete is in when they open Settings
          to ask why. Ordering this after the list check hid it completely. */
       COACH_VOICES = [];
-      o.forcedWithNoList = /Every coach is using one voice/.test(voiceCheckHTML());
+      o.forcedWithNoList = /Every coach has the same backup voice/.test(voiceCheckHTML());
 
       /* 2. A device with one usable English voice. */
       STATE.settings.voiceName = '';
@@ -857,8 +485,8 @@ export default async function run() {
          noise, and would make the two real explanations worthless. */
       fake(['Samantha', 'Daniel', 'Karen', 'Alex', 'Moira', 'Fred']);
       const good = voiceCheckHTML();
-      o.healthyQuiet = !/Every coach is using one voice/.test(good) && !/only offers/.test(good);
-      o.healthyCounts = /different voices/.test(good);
+      o.healthyQuiet = !/Every coach has the same backup voice/.test(good) && !/only offers/.test(good);
+      o.healthyCounts = /offers 6 backup voices/.test(good);
       o.distinct = voiceDiag().distinct;
 
       STATE.settings.voiceName = realName; COACH_VOICES = realVoices; assignCoachVoices();
@@ -1878,161 +1506,6 @@ export default async function run() {
     t.ok('Settings carries the way in', r.settingsOffersIt, JSON.stringify(r));
   }
 
-  /* ---- v483: a premium voice that has stopped working says so -------------
-     coachSpeak() falls back to the device voice and says nothing, so the
-     athlete hears a different voice with the switch still reading On — a
-     promise in UI text with no code behind it. */
-  {
-    const r = await page.evaluate(() => {
-      const o = {}, realOn = STATE.settings.neuralOn, realKey = STATE.settings.azureKey;
-      STATE.settings.neuralOn = true; _neuralFails = 0; _neuralFailMsg = '';
-      o.strikes = NEURAL_FAIL_STRIKES;
-      o.quietAtZero = neuralDownHTML() === '';
-      _neuralFails = NEURAL_FAIL_STRIKES - 1;
-      o.quietUnderStrikes = neuralDownHTML() === '';
-      _neuralFails = NEURAL_FAIL_STRIKES;
-      const gen = neuralDownHTML();
-      o.firesAtStrikes = /not answering/.test(gen);
-      o.namesTheCount = new RegExp(NEURAL_FAIL_STRIKES + ' tries failed').test(gen);
-      o.offersSwitch = /useDeviceVoices\(\)/.test(gen);
-      o.genericCause = /expired trial key/.test(gen);
-      _neuralFailMsg = 'Quota exceeded for this month (403)';
-      const q = neuralDownHTML();
-      o.quotaNamed = /free monthly allowance/.test(q) && /do not have to take it/.test(q);
-      STATE.settings.neuralOn = false;
-      o.silentWhenOff = neuralDownHTML() === '';
-      STATE.settings.neuralOn = true; _neuralFails = 9;
-      useDeviceVoices();
-      o.turnedOff = STATE.settings.neuralOn === false;
-      o.countCleared = _neuralFails === 0;
-      o.silentAfter = neuralDownHTML() === '';
-      o.neuralOffMeansDevice = neuralReady() === false;
-      STATE.settings.neuralOn = true; STATE.settings.azureKey = 'x'.repeat(32);
-      _neuralFails = NEURAL_FAIL_STRIKES;
-      go('guide');
-      o.onSettings = /not answering/.test(document.querySelector('#v-guide').innerHTML);
-      _neuralFails = 0; _neuralFailMsg = '';
-      STATE.settings.neuralOn = realOn; STATE.settings.azureKey = realKey;
-      return o;
-    });
-    /* v487: A SUCCESS RESETS THE STRIKES. Three transient failures early in
-       a session, then every line since playing, still showed "not answering"
-       on Settings for the rest of the day. Driven through neuralSpeak() with
-       the synthesiser stubbed to succeed.
-
-       ITS OWN evaluate, and NOTHING ELSE may touch _neuralFails between the
-       arm and the read. The first version armed this inside the block above,
-       whose later lines set _neuralFails to 9, then to 0 through
-       useDeviceVoices(), then to 0 again in its own teardown — all
-       synchronously, BEFORE the stubbed synth's microtask resolved. So the
-       count read 0 whether or not the app reset it, and the mutant that
-       deleted the reset walked straight through. The neighbour was my own
-       teardown supplying the answer. The reset is read here, the payload
-       (Settings stays silent) beside it, and the guard pins that the count
-       really was at the strike line before the success. */
-    const reset = await page.evaluate(async () => {
-      const real = { synth: _sdkSynthesize, play: _neuralPlay, on: STATE.settings.neuralOn,
-        key: STATE.settings.azureKey, region: STATE.settings.azureRegion };
-      const o = {};
-      try {
-        STATE.settings.neuralOn = true; STATE.settings.azureKey = 'x'.repeat(32);
-        STATE.settings.azureRegion = STATE.settings.azureRegion || 'eastus';
-        _neuralFails = NEURAL_FAIL_STRIKES; _neuralFailMsg = 'network';
-        o.guardAvailable = neuralAvailable();
-        o.guardDownBefore = neuralDownHTML() !== '';
-        o.guardFailsBefore = _neuralFails; o.strikes = NEURAL_FAIL_STRIKES;
-        await new Promise(res => {
-          _sdkSynthesize = () => Promise.resolve(new ArrayBuffer(8));
-          _neuralPlay = () => { res(); };
-          o.handled = neuralSpeak('v487 strike reset ' + Date.now(), COACHES[0], () => {});
-          if (!o.handled) res();
-          setTimeout(res, 1500);
-        });
-        o.fails = _neuralFails; o.msg = _neuralFailMsg;
-        o.downAfter = neuralDownHTML() !== '';
-      } finally {
-        _sdkSynthesize = real.synth; _neuralPlay = real.play;
-        _neuralFails = 0; _neuralFailMsg = '';
-        STATE.settings.neuralOn = real.on; STATE.settings.azureKey = real.key; STATE.settings.azureRegion = real.region;
-      }
-      return o;
-    });
-    t.ok('GUARD: the strikes really were at the line before the success',
-      reset.guardFailsBefore === reset.strikes && reset.guardDownBefore,
-      JSON.stringify(reset));
-    t.ok('a working premium voice says nothing at all', r.quietAtZero, JSON.stringify(r));
-    t.ok('GUARD: the neural path was available for the strike-reset case', reset.guardAvailable && reset.handled,
-      JSON.stringify({ guardAvailable: reset.guardAvailable, handled: reset.handled }));
-    t.eq('a successful line RESETS the strike count (v487)', reset.fails, 0);
-    t.eq('and clears the remembered failure', reset.msg, '');
-    t.ok('and Settings stops saying the premium voice is not answering', reset.downAfter === false, JSON.stringify(reset));
-    t.ok('and one or two failures still say nothing — a note that always fires is noise',
-      r.quietUnderStrikes, JSON.stringify(r));
-    t.ok('it speaks up once the failures reach the strike count',
-      r.firesAtStrikes, JSON.stringify(r));
-    t.ok('naming how many tries failed', r.namesTheCount, JSON.stringify(r));
-    t.ok('and it names the free monthly allowance when that is what the error says',
-      r.quotaNamed, JSON.stringify(r));
-    t.ok('otherwise it names the causes it cannot tell apart',
-      r.genericCause, JSON.stringify(r));
-    t.ok('with one tap to the built-in voices', r.offersSwitch, JSON.stringify(r));
-    t.ok('that tap turns the premium voices off', r.turnedOff, JSON.stringify(r));
-    t.ok('and the coaches then use this phone own voices',
-      r.neuralOffMeansDevice, JSON.stringify(r));
-    t.ok('the note goes once it is off', r.countCleared && r.silentAfter, JSON.stringify(r));
-    t.ok('FLOOR: with the switch off it never fires, however many tries failed',
-      r.silentWhenOff, JSON.stringify(r));
-    t.ok('and it reaches the Settings tab, not only its own helper',
-      r.onSettings, JSON.stringify(r));
-  }
-
-  /* A REAL FAILURE, DRIVEN. Every assertion above sets the counter by hand, so
-     a neuralSpeak() that never counted a failure would walk straight through
-     all of them — calling the helper is not driving the route, in my own
-     checks. This one rejects the synth the way an exhausted quota does and
-     reads the counter, the message and the fallback back. */
-  {
-    const r = await page.evaluate(async () => {
-      const o = {}, realOn = STATE.settings.neuralOn, realKey = STATE.settings.azureKey,
-            realRegion = STATE.settings.azureRegion, realSyn = _sdkSynthesize;
-      STATE.settings.neuralOn = true;
-      STATE.settings.azureKey = 'x'.repeat(32);
-      STATE.settings.azureRegion = 'eastus';
-      _neuralFails = 0; _neuralFailMsg = '';
-      o.available = neuralAvailable();          // GUARD: the route is reachable
-      _sdkSynthesize = () => Promise.reject(new Error('Quota exceeded (403)'));
-      let fellBack = 0;
-      o.tookIt = neuralSpeak('one', COACHES[0], () => { fellBack++; });
-      await new Promise(z => setTimeout(z, 40));
-      o.countedOne = _neuralFails;
-      o.fellBackOnce = fellBack;
-      o.msgKept = /403/.test(_neuralFailMsg || '');
-      o.quietAtOne = neuralDownHTML() === '';
-      neuralSpeak('two', COACHES[0], () => { fellBack++; });
-      await new Promise(z => setTimeout(z, 40));
-      neuralSpeak('three', COACHES[0], () => { fellBack++; });
-      await new Promise(z => setTimeout(z, 40));
-      o.countedThree = _neuralFails;
-      o.speaksUp = /not answering/.test(neuralDownHTML());
-      o.readsTheQuota = /free monthly allowance/.test(neuralDownHTML());
-      _sdkSynthesize = realSyn; _neuralFails = 0; _neuralFailMsg = '';
-      STATE.settings.neuralOn = realOn; STATE.settings.azureKey = realKey;
-      STATE.settings.azureRegion = realRegion;
-      return o;
-    });
-    t.ok('GUARD: the premium path is actually reachable in this case',
-      r.available && r.tookIt, JSON.stringify(r));
-    t.eq('a real failure is counted', r.countedOne, 1);
-    t.ok('and the coach still speaks, in this phone own voice',
-      r.fellBackOnce === 1, JSON.stringify(r));
-    t.ok('the error is kept, so the note can name the cause', r.msgKept, JSON.stringify(r));
-    t.ok('one failure still says nothing', r.quietAtOne, JSON.stringify(r));
-    t.eq('three real failures reach the strike count', r.countedThree, 3);
-    t.ok('and the note then speaks up', r.speaksUp, JSON.stringify(r));
-    t.ok('naming the monthly allowance, read off the real error',
-      r.readsTheQuota, JSON.stringify(r));
-  }
-
   /* ---- ONE SHUFFLE BAG, and the phrase picker now asks it ---------------
      Reported: "the voice is repeating the same phrases for every exercise over
      and over again". motivateLine() drew at RANDOM with only a "not the same as
@@ -2097,8 +1570,8 @@ export default async function run() {
          have already drawn coaches, so a bag part-way through spans two passes
          and reads as 31 distinct on correct code. Start from a fresh bag. */
       STATE.settings.coach = 'auto';
-      delete _bags['coach'];
-      out.bagWasReset = !_bags['coach'];
+      _coachQ = { q: [], r: [] };
+      out.bagWasReset = !coachQueue().q.length;
       /* Draw the CAST SIZE, not a number written down when it was 38 — a bag
          of n drawn 38 at a time straddles the seam and reads 37 on correct
          code the moment a coach is added. */
@@ -2578,12 +2051,6 @@ export default async function run() {
       o.slowerThanNavy = !!gb && gb.rate < COACHES.find(c => c.id === 'navy').rate;
       o.deeperThanSeal = !!gb && gb.pitch < COACHES.find(c => c.id === 'seal').pitch;
 
-      /* The neural shift stays inside the band validateData() polices. */
-      const nc = (typeof COACH_NEURAL !== 'undefined') ? COACH_NEURAL.greenberet : null;
-      o.neuralHas = !!nc;
-      const m = nc && /(-?\d+(?:\.\d+)?)\s*st/.exec(nc.pitch || '');
-      o.neuralSt = m ? parseFloat(m[1]) : 0;
-
       /* Reachable: pickable by id, and dealt by the Auto shuffle bag. */
       STATE.settings.coach = 'greenberet';
       const p = currentPersona();
@@ -2592,8 +2059,8 @@ export default async function run() {
       /* EACH BLOCK BUILDS THE STATE IT ASSERTS ON, and here that state is a
          bag: earlier blocks have already drawn coaches, so a part-way bag
          spans two passes and reads short on correct code. */
-      delete _bags['coach'];
-      o.bagWasReset = !_bags['coach'];
+      _coachQ = { q: [], r: [] };
+      o.bagWasReset = !coachQueue().q.length;
       const bag = []; for (let i = 0; i < COACHES.length; i++) bag.push(rollAutoPersona());
       o.bagDistinct = new Set(bag).size;
       o.bagHasGB = bag.includes('greenberet');
@@ -2634,9 +2101,6 @@ export default async function run() {
     t.ok('it is calibrated deeper than the SEAL and slower than the Navy Chief',
       r.deeperThanSeal && r.slowerThanNavy, r);
 
-    t.ok('it carries a neural voice of its own', r.neuralHas, r);
-    t.ok('whose shift is no deeper than any other real voice', r.neuralSt >= -2, r);
-
     t.ok('it can be picked as the coach', r.pickedOk, r);
     t.ok('guard: the rotation bag started empty', r.bagWasReset, r);
     t.eq('and Auto deals it with the rest of the cast', r.bagDistinct, r.count, r);
@@ -2646,7 +2110,7 @@ export default async function run() {
   }
 
   /* v534 — five army coaches, asked for by the athlete. Each must be a whole
-     persona (all five line pools, a neural voice, a calm-enough pitch), must be
+     persona (all five line pools, a calm-enough pitch), must be
      dealt by Auto, and must show up in the per-coach voice sheet — the free
      route the athlete chose for giving each coach its own voice on a phone
      with five voices. The sheet is opened and its control driven, not the
@@ -2660,13 +2124,12 @@ export default async function run() {
         return !['start', 'during', 'push', 'rest', 'done'].every(k => Array.isArray(c[k]) && c[k].length >= 5)
           || !(typeof c.pitch === 'number' && c.pitch >= 0.42) || !c.name;
       });
-      o.noNeural = NEW.filter(id => !COACH_NEURAL[id] || !COACH_NEURAL[id].v);
       o.namesUnique = new Set(COACHES.map(c => c.name)).size === COACHES.length;
       o.idsUnique = new Set(COACHES.map(c => c.id)).size === COACHES.length;
       const sn = COACHES.find(c => c.id === 'sniper');
       o.sniperShouts = sn ? ['start', 'during', 'push', 'rest', 'done'].reduce((n, k) => n + sn[k].join(' ').split('!').length - 1, 0) : -1;
       // Auto deals every new coach in one fresh bag
-      delete _bags['coach']; o.bagReset = !_bags['coach'];
+      _coachQ = { q: [], r: [] }; o.bagReset = !coachQueue().q.length;
       const dealt = new Set(); for (let i = 0; i < COACHES.length; i++) dealt.add(rollAutoPersona());
       o.dealtAll = NEW.every(id => dealt.has(id)); o.dealtN = dealt.size;
       // the per-coach voice sheet, on a phone with five voices
@@ -2690,7 +2153,6 @@ export default async function run() {
     });
     t.eq('all five new army coaches are in the cast', r.missing, [], r);
     t.eq('each is a whole persona: five line pools and a real pitch', r.incomplete, [], r);
-    t.eq('each has a neural voice', r.noNeural, [], r);
     t.ok('no two coaches share an id or a name', r.idsUnique && r.namesUnique, r);
     t.eq('the Sniper Instructor never shouts', r.sniperShouts, 0, r);
     t.ok('guard: the rotation bag started fresh', r.bagReset, r);

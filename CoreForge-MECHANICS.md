@@ -65,7 +65,7 @@ Map of exerciseKey → {name, region, unit('time'|'reps'), img, anchor, hardness
 5 tests (`TESTS`): Forearm Plank, Side Plank, Hollow Hold, Reverse Crunches, Bicycle Crunches (max time). Timed tests use a built-in **Start → 3·2·1 → count-up stopwatch**; reps use +/- entry. Produces a **Core Score** (0–100), a **level** (Beginner/Intermediate/Advanced), and personal `maxes` that seed the program.
 
 ## Feature systems
-- **Voice coach + Motivator** (`coachSpeak`, `motivate`, `COACHES`): 16 personas (Drill Sergeant, Marine, Navy, SWAT, Ultra, Hype, Boxing, Spartan, Coach, British PTI, Zen Sensei, Box Coach, Viking, Mission Control, Cheer, A.I. Trainer). Fires start/during/push/rest/done lines during timers via Web Speech API. **Auto** mode uses a shuffle-bag to rotate through all 16 (one per exercise).
+- **Voice coach + Motivator** (`coachSpeak`, `motivate`, `COACHES`): 44 coaches, each recorded in its own voice (`voice/`, `recSpeak`); the phone's own voice is the backup for a line with no recording. Fires start/during/push/rest/done lines during timers. **Auto** deals a random coach to each exercise from a queue that outlives the app being closed, so every one of the 44 gets a turn.
 - **Timers** (`runTimer`, `runRepCadence`): hold count-down, rest, and guided rep cadence with beeps/voice.
 - **Fuel tab** (`renderFuel`): protein target (~1.8 g/kg), calorie target (Mifflin-St Jeor, deficit by goal), hydration tracker, daily habit checklist + streak.
 - **Progress tab**: Core Score ring, streak, measurements chart, progress photos (IndexedDB), personal bests, assessment history, **achievements** (18 badges), **skill-progression trees** live on the Program tab.

@@ -209,3 +209,17 @@ console.log('✓ external calls carry their timeouts, budget, retry classifier a
   }
   console.log(`✓ MEDIA_REV lists the content hash of every image, video and font in the tiers (${Object.keys(want).length})`);
 }
+
+/* ---- the list of recorded voices matches the files (v560) -------------------
+   VOICE_CAST is how the page knows which coach has recorded which exercise. A
+   stale one sends "surprise me" to a coach with no file for it. */
+{
+  const { block, expected, render, voiceDir } = await import('../tools/voice-cast.mjs');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), v = expected(html);
+  const bad = [];
+  if (block(html).text !== render(v)) bad.push('VOICE_CAST in index.html is stale. Run: node tools/voice-cast.mjs');
+  if (!sw.includes("const VOICE_DIR = '" + voiceDir(html) + "';")) bad.push('sw.js and index.html name different voice folders');
+  if (!v.order.length) bad.push('no recorded voices in ' + voiceDir(html));
+  if (bad.length) { console.error('✗ ' + bad.join('\n✗ ')); process.exit(1); }
+  console.log(`✓ VOICE_CAST matches the recordings on disk (${v.order.length} coaches, ${Object.keys(v.cover).length} exercises and stretches)`);
+}
