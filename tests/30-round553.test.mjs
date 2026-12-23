@@ -12,7 +12,8 @@
      D  the erase: what it says, what a stray tap cannot do, the undo, the keys
      E  the copy's end: deleted for good, and swept when its time is up
      F  a phone with no room for the copy
-     G  an older backup, imported and then restarted */
+     G  an older backup, imported and then restarted
+     H  the two sheets and the note, at every text size (v555) */
 import fs from 'node:fs';
 import path from 'node:path';
 import { serve, launch, suite, seedAthlete, waitForBoot, ROOT } from './lib/harness.mjs';
@@ -336,6 +337,36 @@ export default async function run() {
   t.ok('guard: the old backup really was restored', g.on && g.name && g.ptr === g.want && g.ptr > 0, g);
   t.ok('restarting it goes to Week 1, Day 1 with nothing ticked', g.after === 0 && g.cells === 42 && g.ticks === 0 && /SESSION 1 \/ 378/i.test(g.text), g);
   t.ok('and keeps what the backup brought', g.same && g.arch && g.errs === 0, g);
+
+  /* ===================== H. at every text size ===================== */
+  /* #sheet is zoomed by the text size and so was its 92vh limit: at Larger a
+     tall sheet stood 1.3 x 92% of the screen high, and its title was above the
+     glass where nothing can scroll it back. */
+  await page.evaluate(() => { try { closeSheet(); } catch (e) {} });
+  await seedAthlete(page); await page.evaluate(SEED);
+  const fit = await page.evaluate(async () => {
+    const o = [], nap = n => new Promise(r => setTimeout(r, n));
+    for (const v of [1, 1.15, 1.3]) {
+      STATE.settings.textScale = v; applyTextScale();
+      for (const [n, f] of [['restart', openRestart], ['erase', openErase]]) {
+        f(); await nap(450);
+        const S = document.querySelector('#sheet'), r = S.getBoundingClientRect();
+        S.scrollTop = 0; const top = S.querySelector('h3').getBoundingClientRect().top;
+        S.scrollTop = S.scrollHeight; const B = [...S.querySelectorAll('button')].pop().getBoundingClientRect();
+        o.push({ v, n, sheet: Math.round(r.top), title: Math.round(top), share: r.height / innerHeight, tall: S.scrollHeight > S.clientHeight,
+          last: B.bottom <= innerHeight && B.top > 0, side: S.scrollWidth - S.clientWidth });
+        closeSheet(); await nap(350);
+      }
+    }
+    STATE.settings.textScale = 1; applyTextScale();
+    doRestart(true); await nap(300);
+    const N = document.querySelector('[data-restart-note]'), b = N.querySelector('button').getBoundingClientRect(), n = N.getBoundingClientRect();
+    return { o, wide: b.width / n.width };
+  });
+  t.ok('guard: at Larger both sheets are taller than the screen allows', fit.o.length === 6 && fit.o.filter(x => x.v === 1.3).every(x => x.tall), fit.o);
+  t.eq('no text size pushes the top of a sheet off the screen', fit.o.filter(x => x.sheet < 0 || x.title < 0 || x.share > .93), []);
+  t.eq('and the last button can be scrolled to, with nothing off the side', fit.o.filter(x => !x.last || x.side > 1), []);
+  t.ok('the undo in the note has a line of its own', fit.wide > .8, fit.wide);
 
   /* ---- the round's housekeeping ---- */
   {

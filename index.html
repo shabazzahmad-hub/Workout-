@@ -413,7 +413,7 @@
   /* Modal / sheet */
   .scrim{position:fixed;inset:0;z-index:60;background:rgba(4,6,10,.72);backdrop-filter:blur(3px);display:none;align-items:flex-end;justify-content:center}
   .scrim.open{display:flex;animation:fade .2s}
-  .sheet{background:var(--bg2);border:1px solid var(--line);border-bottom:none;border-radius:22px 22px 0 0;width:100%;max-width:600px;max-height:92vh;overflow-y:auto;padding:8px 16px calc(24px + env(safe-area-inset-bottom));animation:slideup .28s cubic-bezier(.2,.9,.3,1)}
+  .sheet{background:var(--bg2);border:1px solid var(--line);border-bottom:none;border-radius:22px 22px 0 0;width:100%;max-width:600px;max-height:calc(92vh / var(--cf-ts,1));overflow-y:auto;padding:8px 16px calc(24px + env(safe-area-inset-bottom));animation:slideup .28s cubic-bezier(.2,.9,.3,1)}
   @keyframes slideup{from{transform:translateY(100%)}to{transform:none}}
   .sheet .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 12px}
   .sheet h3{font-size:19px;font-weight:900;margin:2px 0 3px}
@@ -615,7 +615,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='554';
+const APP_VERSION='555';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -5911,7 +5911,7 @@ function restartNoteHTML(){
     const u=restartUndo();
     if(!u||STATE.progressPtr!==0||Object.keys(STATE.logs||{}).length||(Date.now()-u.at)>7*86400000)return '';
     return `<div class="note ok" data-restart-note style="margin:0 0 12px"><b>You are back at Week 1, Day 1.</b> Nothing is marked as done. Your profile, goals, food, photos and measurements are as you left them, and your past workouts are under <b>Progress ▸ Strength</b> as an earlier run.
-      <button class="btn sm ghost" style="width:auto;margin-top:8px" onclick="undoRestart()">↩ Undo the restart</button></div>`;
+      <button class="btn sm ghost" style="width:100%;margin-top:10px" onclick="undoRestart()">↩ Undo the restart</button></div>`;
   }catch(e){return '';}
 }
 /* The choice, with what stays and what starts over in plain sight before a tap
