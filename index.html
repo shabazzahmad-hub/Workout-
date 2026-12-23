@@ -615,7 +615,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='553';
+const APP_VERSION='554';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -14563,7 +14563,27 @@ function setCoachRate(v){STATE.settings.voiceRate=clamp(parseFloat(v)||0.98,VOIC
 function setRepTempo(v){STATE.settings.repTempo=clamp(parseFloat(v)||REP_TEMPO_DEFAULT,REP_TEMPO_MIN,REP_TEMPO_MAX);save();}
 function setBeatVol(v){STATE.settings.beatVol=clamp(parseFloat(v)||0.55,BEAT_VOL_MIN,BEAT_VOL_MAX);save();haptic(6);if(BEAT&&BEAT.on){BEAT.vol=beatVolPref()*0.9;const g=BEAT.master.gain,t=BEAT.ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(Math.max(0.0002,g.value),t);g.exponentialRampToValueAtTime(Math.max(0.0002,BEAT.vol),t+0.2);}}
 let _beatPrevT=null;
-function beatPreview(){beatStart();if(_beatPrevT)clearTimeout(_beatPrevT);_beatPrevT=setTimeout(()=>{if(!$('#scrim').classList.contains('open'))beatStop();},5000);}
+const BEAT_PREVIEW_MS=12000;
+/* Try a track without choosing it. A second tap stops it, another track's
+   button swaps to that one, and a beat that belongs to a running session is
+   never interrupted. `keep` restarts the same preview after a tempo change. */
+function beatPreview(id,keep){
+  const on=BEAT&&BEAT.on?BEAT:null;
+  if(on&&!on.prev)return;
+  const same=on&&on.prev===beatTrack(id).id;
+  if(on)beatStop();
+  if(same&&!keep)return;
+  beatStart(beatTrack(id).id);
+  if(!(BEAT&&BEAT.prev))return;
+  _beatPrevT=setTimeout(()=>{if(BEAT&&BEAT.prev)beatStop();},BEAT_PREVIEW_MS);
+  beatPrevPaint();
+}
+function beatPrevPaint(){
+  try{const cur=BEAT&&BEAT.prev;
+    document.querySelectorAll('[data-beat-prev]').forEach(b=>{const on=b.dataset.beatPrev===cur;
+      b.textContent=on?'■ Stop':'▶ Preview';b.setAttribute('aria-label',(on?'Stop the preview of ':'Preview ')+beatTrack(b.dataset.beatPrev).name);});
+  }catch(e){}
+}
 
 /* ===== ACCENT THEMES ===== */
 const THEMES={
@@ -16107,17 +16127,22 @@ const LOFI_CHORDS=[
   {pad:[261.63,329.63,392.00], bass:65.41},   // C
   {pad:[196.00,246.94,293.66], bass:49.00},   // G
 ];
-function beatStart(){
+/* `prev` is set only by a Settings preview: the id of the track being tried. */
+function beatStart(prev){
   if(STATE.settings.beat===false)return;
-  if(BEAT&&BEAT.on)return;
+  /* A session that starts while a preview is still playing gets ITS track, not
+     whichever one was being tried. */
+  if(BEAT&&BEAT.on){if(!BEAT.prev||prev)return;beatStop();}
   const ac=audioCtx();if(!ac)return;
+  const tk=beatTrack(prev||beatTrackPref());
+  if(tk.start&&beatStartTrack(ac,tk,prev))return;
   const master=ac.createGain();
   const warm=ac.createBiquadFilter();warm.type='lowpass';warm.frequency.value=5200;warm.Q.value=0.5; // muffled, lo-fi
   warm.connect(master);master.connect(ac.destination);
   const vol=beatVolPref()*0.9;
   master.gain.setValueAtTime(0.0001,ac.currentTime);
   master.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),ac.currentTime+0.8); // fade in
-  BEAT={on:true,ac,master,out:warm,vol,duck:0,step:0,bar:0,next:0,tempo:beatTempoPref(),tid:null,_noise:null,crackle:null};
+  BEAT={on:true,ac,master,out:warm,vol,duck:0,step:0,bar:0,next:0,tempo:beatTempoPref('lofi'),tid:null,_noise:null,crackle:null,track:'lofi',prev:prev||null};
   BEAT.stepDur=(60/BEAT.tempo)/4;              // 16th note
   BEAT.swing=BEAT.stepDur*0.32;                // swing the off-beats — that lazy lo-fi feel
   BEAT.kick =[1,0,0,0, 0,0,1,0, 0,0,0,1, 0,0,0,0];
@@ -16132,8 +16157,36 @@ function beatStart(){
       BEAT.next+=BEAT.stepDur; BEAT.step=(BEAT.step+1)%16;
     } },25);
 }
+/* The two v554 tracks: their own mixer on the same master. Returns false when
+   the phone cannot build it, and the classic beat plays instead of silence. */
+function beatStartTrack(ac,tk,prev){
+  let master=null;
+  try{
+    master=ac.createGain();const out=ac.createGain();out.connect(master);
+    const K=kitMake(ac,out);tk.start(K);
+    const vol=beatVolPref()*0.9;
+    master.gain.setValueAtTime(0.0001,ac.currentTime);
+    master.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),ac.currentTime+0.8);
+    master.connect(ac.destination);
+    BEAT={on:true,ac,master,out,vol,duck:0,step:0,bar:prev?tk.from:0,next:ac.currentTime+0.12,tempo:beatTempoPref(tk.id),tid:null,crackle:null,track:tk.id,prev:prev||null};
+    BEAT.stepDur=(60/BEAT.tempo)/4;
+    BEAT.tid=setInterval(()=>{ if(!BEAT)return; const now=BEAT.ac.currentTime,la=now+0.15;
+      while(BEAT.next<la){
+        /* A phone that slowed this timer down owes steps it can no longer play
+           on time. They are counted, not fired together as one loud burst. */
+        if(BEAT.next>now-0.05)tk.step(K,BEAT.step,BEAT.bar,BEAT.next,BEAT.stepDur);
+        BEAT.next+=BEAT.stepDur;BEAT.step=(BEAT.step+1)%16;if(BEAT.step===0)BEAT.bar++;
+      } },25);
+    return true;
+  }catch(e){
+    if(BEAT)try{clearInterval(BEAT.tid);}catch(_){}
+    BEAT=null;try{if(master)master.disconnect();}catch(_){}
+    return false;
+  }
+}
 function beatStop(){
   if(!BEAT)return;const b=BEAT;BEAT=null;
+  if(b.prev){clearTimeout(_beatPrevT);_beatPrevT=null;beatPrevPaint();}
   try{clearInterval(b.tid);if(b.crackle){try{b.crackle.stop();}catch(e){}}
     const t=b.ac.currentTime;b.master.gain.cancelScheduledValues(t);
     b.master.gain.setValueAtTime(Math.max(0.0002,b.master.gain.value),t);
@@ -16181,6 +16234,133 @@ function beatStep(s,t){
   if(BEAT.snare[s]){const src=ac.createBufferSource();src.buffer=beatNoise(ac);const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=0.8;const g=ac.createGain();g.gain.setValueAtTime(0.4,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.16);src.connect(bp);bp.connect(g);g.connect(out);src.start(t);src.stop(t+0.18);
     const o=ac.createOscillator(),og=ac.createGain();o.type='triangle';o.frequency.value=180;og.gain.setValueAtTime(0.18,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.09);o.connect(og);og.connect(out);o.start(t);o.stop(t+0.1);}
   if(BEAT.hat[s]){const src=ac.createBufferSource();src.buffer=beatNoise(ac);const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=8000;const g=ac.createGain();const v=(s%4===0)?0.16:0.10;g.gain.setValueAtTime(v,swT);g.gain.exponentialRampToValueAtTime(0.001,swT+0.045);src.connect(hp);hp.connect(g);g.connect(out);src.start(swT);src.stop(swT+0.05);}
+}
+/* ===== TWO MORE TRACKS (v554) =====
+   Iron Drums (slow and menacing) and High Ground (motivational), asked for
+   beside the classic beat. Both are ORIGINAL and synthesised like the beat
+   above: no recording, no licence, no file, so they work offline. Each has its
+   own mixer, because the lo-fi low-pass and the crackle would dull a snare.
+   BEAT.master is shared, so the volume, the duck under the coach and the stop
+   are the same code for all three.
+   Levels were measured with tests/31: a full-volume mix stays under 1.0. */
+let _kitBuf=null;
+function kitMake(ac,out){
+  if(!(_kitBuf&&_kitBuf.ac===ac)){
+  const n=Math.floor(ac.sampleRate*1.5),nb=ac.createBuffer(1,n,ac.sampleRate),nd=nb.getChannelData(0);
+  for(let i=0;i<n;i++)nd[i]=Math.random()*2-1;
+  /* A generated hall: decaying noise, darker as it dies. No file, no download. */
+  const m=Math.floor(ac.sampleRate*2.2),ir=ac.createBuffer(2,m,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let y=0;for(let i=0;i<m;i++){const x=i/m,k=0.55-0.47*x;y+=k*((Math.random()*2-1)-y);d[i]=y*Math.pow(1-x,2.6)*(i<ac.sampleRate*0.012?0:1)*0.014;}}
+  _kitBuf={ac,nb,ir};}
+  const nb=_kitBuf.nb,ir=_kitBuf.ir;
+  const wet=ac.createConvolver();wet.normalize=false;wet.buffer=ir;wet.connect(out);
+  const bus=(g,send)=>{const b=ac.createGain();b.gain.value=g;b.connect(out);const s=ac.createGain();s.gain.value=send;b.connect(s);s.connect(wet);return b;};
+  return {ac,out,nb,bus};
+}
+function kTone(K,b,o){ // one oscillator voice: attack, hold, release, moving low-pass
+  const ac=K.ac,x=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();
+  x.type=o.w||'sawtooth';x.frequency.setValueAtTime(o.f,o.t);if(o.f2)x.frequency.exponentialRampToValueAtTime(o.f2,o.t+(o.ft||0.1));
+  x.detune.value=o.d||0;lp.type='lowpass';lp.Q.value=o.q||0;
+  lp.frequency.setValueAtTime(o.c||1200,o.t);if(o.c2)lp.frequency.exponentialRampToValueAtTime(o.c2,o.t+(o.ct||o.a+0.05));if(o.c3)lp.frequency.exponentialRampToValueAtTime(o.c3,o.t+o.l+o.r);
+  g.gain.setValueAtTime(0.0001,o.t);g.gain.linearRampToValueAtTime(o.v,o.t+o.a);g.gain.setValueAtTime(o.v,o.t+Math.max(o.a,o.l));g.gain.exponentialRampToValueAtTime(0.0005,o.t+Math.max(o.a,o.l)+o.r);
+  x.connect(lp);lp.connect(g);g.connect(b);x.start(o.t);x.stop(o.t+Math.max(o.a,o.l)+o.r+0.02);
+}
+function kNoise(K,b,o){
+  const ac=K.ac,x=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();x.buffer=K.nb;
+  f.type=o.k||'bandpass';f.frequency.setValueAtTime(o.f,o.t);if(o.f2)f.frequency.exponentialRampToValueAtTime(o.f2,o.t+o.a+o.r);f.Q.value=o.q==null?0.8:o.q;
+  g.gain.setValueAtTime(0.0001,o.t);g.gain.linearRampToValueAtTime(o.v,o.t+o.a);g.gain.exponentialRampToValueAtTime(0.0005,o.t+o.a+o.r);
+  x.connect(f);f.connect(g);g.connect(b);x.start(o.t,Math.random()*0.3);x.stop(o.t+o.a+o.r+0.01);
+}
+const kHz=n=>440*Math.pow(2,(n-69)/12);              // MIDI note -> Hz
+function kWarDrum(K,b,t,v){                          // big drum: body, skin, stick
+  kTone(K,b,{w:'sine',f:150,f2:52,ft:0.11,t,v:0.95*v,a:0.003,l:0.05,r:0.5,c:2000});
+  kTone(K,b,{w:'triangle',f:360,f2:175,ft:0.08,t,v:0.8*v,a:0.002,l:0.02,r:0.26,c:2200});
+  kNoise(K,b,{f:750,f2:420,q:0.9,t,v:0.9*v,a:0.002,r:0.14});
+}
+function kFieldSnare(K,b,t,v){                       // tight, rattling marching snare
+  kNoise(K,b,{f:2300,q:0.55,t,v:0.62*v,a:0.001,r:0.07+0.14*v});
+  kNoise(K,b,{k:'highpass',f:5200,q:0,t,v:0.26*v,a:0.001,r:0.05+0.1*v});
+  kTone(K,b,{w:'triangle',f:245,f2:190,ft:0.03,t,v:0.26*v,a:0.001,l:0.005,r:0.07,c:2500});
+}
+function kRoll(K,b,t,len,v0,v1,every){const n=Math.max(2,Math.round(len/every));for(let i=0;i<n;i++)kFieldSnare(K,b,t+i*len/n,v0+(v1-v0)*i/(n-1));}
+function kBrass(K,b,n,t,len,v,bright){               // low brass: detuned saws, filter opens as it swells
+  [-7,6].forEach(d=>kTone(K,b,{f:kHz(n),d,t,v,a:Math.min(0.09,len*0.25),l:len*0.82,r:Math.max(0.09,len*0.2),c:260,c2:bright,c3:380,ct:Math.min(0.5,len*0.5)}));
+}
+
+/* ---- 1. IRON DRUMS: slow, dark, menacing. D minor leaning on the flat second. ---- */
+const IRON={
+  root:[38,38,39,38,34,31,39,33, 38,38,39,38,34,31,39,33],
+  chord:[[50,57,62,65],[50,57,62,65],[50,58,63,67],[50,57,62,65],[49,53,58,65],[50,55,58,67],[51,55,58,67],[49,52,57,64]],
+  ost:[0,null,0,0, null,0,1,null, 0,null,0,0, null,3,1,null],
+  drumA:[1,0,0,0, 0,0,.6,0, .9,0,0,0, 0,0,.45,.6],
+  drumB:[1,0,0,.5, 0,0,.7,0, .9,0,.55,0, .45,.5,.6,.7],
+  snr:[0,0,.22,.3, .85,0,.25,0, 0,.22,.3,0, .9,.22,.3,.36],
+  horn:{8:[[0,62,6],[6,63,2],[8,62,4],[12,57,4]],9:[[0,58,12],[12,57,4]],10:[[0,63,6],[6,65,2],[8,63,4],[12,58,4]],11:[[0,62,14]],
+        12:[[0,65,6],[6,61,2],[8,58,8]],13:[[0,58,6],[6,57,2],[8,55,8]],14:[[0,67,6],[6,65,2],[8,63,8]],15:[[0,64,8],[8,61,7]]}
+};
+function ironStart(K){K.d=K.bus(0.33,0.7);K.s=K.bus(0.52,0.6);K.o=K.bus(0.15,0.4);K.b=K.bus(0.040,1.1);K.h=K.bus(0.070,1.2);K.x=K.bus(0.22,1.2);}
+function ironStep(K,s,bar,t,sd){
+  const B=bar%16,r=IRON.root[B],last=B%4===3;
+  if(s===0){
+    const L=sd*16;
+    [[r,-5],[r+12,5],[r+7,3]].forEach(([n,d],i)=>kTone(K,K.o,{f:kHz(n),d,t,v:i?0.32:0.5,a:0.25,l:L*0.85,r:L*0.2,c:150,c2:430,c3:170,ct:L*0.5}));
+    IRON.chord[B%8].forEach((n,i)=>kBrass(K,K.b,n,t,L*(B%2?0.55:0.92),i===3?0.55:0.8,B<8?850:1150));
+    if(B%8===0)[523,811,1187,1693].forEach((f,i)=>kTone(K,K.x,{w:'sine',f,t,v:0.16/(i+1),a:0.002,l:0.01,r:2.2-i*0.35,c:4000}));
+    if(B===7||B===15)kNoise(K,K.x,{k:'bandpass',f:350,f2:3200,q:0.9,t:t+L*0.5,v:0.34,a:L*0.47,r:0.1});
+  }
+  const dv=(B%2?IRON.drumB:IRON.drumA)[s];if(dv)kWarDrum(K,K.d,t,dv);
+  if(last&&s>=8){if(s===8)kRoll(K,K.s,t,sd*8,0.14,0.95,sd/2);}
+  else if(B>=2||s>=8){const v=IRON.snr[s];if(v)kFieldSnare(K,K.s,t,v);}
+  let o=IRON.ost[s];if(o===3&&(B%8===2||B%8>5))o=4;   // major bars take the major third
+  if(o!=null){const ac=(s===0||s===6||s===8||s===13)?1:0.68;
+    [[r+12+o,-6,0.6],[r+24+o,5,1.15]].forEach(([n,d,v])=>kTone(K,K.o,{f:kHz(n),d,t,v:v*ac,a:0.008,l:0.05,r:0.13,c:3000*ac,c2:700,ct:0.13,q:2}));}
+  (IRON.horn[B]||[]).forEach(([at,n,l])=>{if(at===s){kBrass(K,K.h,n,t,sd*l,0.9,1900);kBrass(K,K.h,n-12,t,sd*l,0.6,1200);}});
+}
+
+/* ---- 2. HIGH GROUND: motivational. B minor lifting into D major. ---- */
+const HIGH={
+  root:[35,31,38,33, 35,31,38,33, 31,33,35,38, 31,38,33,33],
+  chord:[[59,62,66],[59,62,67],[57,62,66],[57,61,64],[59,62,66],[59,62,67],[57,62,66],[57,61,64],
+         [59,62,67],[57,61,64],[59,62,66],[57,62,66],[59,62,67],[57,62,66],[57,62,64],[57,61,64]],
+  kick:[1,0,0,0, 1,0,0,0, 1,0,.7,0, 1,0,0,0],
+  snr:[0,0,.2,.26, 1,0,.24,.2, 0,.2,.26,0, 1,0,.26,.34],
+  arp:[0,1,2,3, 1,2,3,4, 2,3,4,5, 3,4,2,1],
+  lead:{8:[[0,71,6],[6,69,2],[8,71,4],[12,74,4]],9:[[0,73,8],[8,69,7]],10:[[0,74,6],[6,73,2],[8,71,4],[12,66,4]],11:[[0,69,14]],
+        12:[[0,71,6],[6,73,2],[8,74,8]],13:[[0,78,6],[6,76,2],[8,74,8]],14:[[0,76,12],[12,74,4]],15:[[0,73,8],[8,76,7]],
+        3:[[8,64,3],[11,66,1],[12,69,4]],7:[[8,69,3],[11,71,1],[12,73,4]]}
+};
+function highStart(K){K.d=K.bus(0.350,0.12);K.s=K.bus(0.57,0.45);K.b=K.bus(0.180,0.05);K.p=K.bus(0.050,0.9);K.a=K.bus(0.125,0.8);K.h=K.bus(0.066,1.1);K.x=K.bus(0.340,0.7);}
+function highStep(K,s,bar,t,sd){
+  const B=bar%16,r=HIGH.root[B],ch=HIGH.chord[B],up=B>=8,fill=B===7||B===15;
+  if(s===0){const L=sd*16;
+    ch.concat(up?[ch[0]+12]:[]).forEach((n,i)=>[-8,7].forEach(d=>kTone(K,K.p,{f:kHz(n),d:d+i*2,t,v:0.6,a:0.12,l:L*0.9,r:0.35,c:700,c2:up?2300:1500,c3:900,ct:L*0.5})));
+    if(B===0||B===8)kNoise(K,K.x,{k:'highpass',f:4200,q:0,t,v:0.6,a:0.002,r:1.4});
+    if(fill)kNoise(K,K.x,{f:500,f2:5200,q:0.8,t,v:0.6,a:L*0.94,r:0.08});
+  }
+  const kv=HIGH.kick[s];
+  if(kv&&!(fill&&s>=12)){kTone(K,K.d,{w:'sine',f:165,f2:50,ft:0.075,t,v:kv,a:0.002,l:0.04,r:0.24,c:3000});kNoise(K,K.d,{f:1800,q:0.7,t,v:0.8*kv,a:0.001,r:0.03});kTone(K,K.d,{w:'triangle',f:360,f2:150,ft:0.05,t,v:0.4*kv,a:0.002,l:0.01,r:0.09,c:2500});}
+  if(fill&&s>=8){if(s===8)kRoll(K,K.s,t,sd*8,0.2,1,sd/2);}
+  else {const v=HIGH.snr[s];if(v)kFieldSnare(K,K.s,t,v);
+    if(v===1)kNoise(K,K.s,{f:1500,q:0.7,t:t+0.004,v:0.7,a:0.002,r:0.17});}
+  if(s%4===2)kNoise(K,K.x,{k:'highpass',f:8000,q:0,t,v:0.42,a:0.001,r:0.07});
+  if(s%2===0){const n=r+(s===6||s===14?12:0);kTone(K,K.b,{f:kHz(n+12),d:-4,t,v:0.5,a:0.005,l:sd*1.2,r:0.07,c:1300,c2:420,ct:0.14,q:2});kTone(K,K.b,{w:'triangle',f:kHz(n),t,v:0.8,a:0.005,l:sd*1.3,r:0.07,c:600});}
+  {const x=HIGH.arp[s],n=ch[x%3]+12*Math.floor(x/3)+12;kTone(K,K.a,{w:'square',f:kHz(n),d:s%2?5:-5,t,v:(s%4===0?0.62:0.42),a:0.003,l:0.02,r:0.16,c:up?3600:2500,c2:800,ct:0.13});}
+  (HIGH.lead[B]||[]).forEach(([at,n,l])=>{if(at===s){kBrass(K,K.h,n,t,sd*l,up?1:0.6,3000);if(up)kBrass(K,K.h,n-12,t,sd*l,0.55,1700);}});
+}
+const BEAT_TRACKS=[
+  {id:'lofi',name:'Classic',sub:'The laid-back hip-hop beat',tempo:78,presets:[[70,'😌 Chill 70'],[78,'🎧 Classic 78'],[92,'🔥 Hype 92']]},
+  {id:'iron',name:'Iron Drums',sub:'Menacing: slow war drums and low brass',tempo:80,from:8,start:ironStart,step:ironStep,presets:[[70,'Slower 70'],[80,'As written 80'],[92,'Faster 92']]},
+  {id:'high',name:'High Ground',sub:'Motivational: driving beat, rising horns',tempo:104,from:8,start:highStart,step:highStep,presets:[[96,'Slower 96'],[104,'As written 104'],[110,'Faster 110']]},
+];
+function beatTrack(id){return BEAT_TRACKS.find(t=>t.id===id)||BEAT_TRACKS[0];}
+/* ABSENT means the classic beat, and an unknown name reads as it too. */
+function beatTrackPref(){return beatTrack(STATE.settings&&STATE.settings.beatTrack).id;}
+function setBeatTrack(id){
+  if(!BEAT_TRACKS.some(t=>t.id===id))return;
+  if(id==='lofi')delete STATE.settings.beatTrack;else STATE.settings.beatTrack=id;
+  save();haptic(8);
+  if(BEAT&&BEAT.on&&!BEAT.prev){beatStop();beatStart();}
+  if(TAB==='guide')try{renderGuide();}catch(e){}
 }
 /* THE CARD PRESCRIBED THREE SETS AND THE BUTTON DELIVERED ONE.
    Reported three times: "after one set is done the timer starts immediately and
@@ -18867,17 +19047,25 @@ function deloadBanner(){
   return `<div class="note info" style="margin-top:12px">${msg} <button class="btn sm ghost" style="width:auto;margin-top:8px" onclick="toggleDeload()">End deload</button></div>`;
 }
 /* ---- #8 Beat tempo / style ---- */
-function beatTempoPref(){const t=STATE.settings&&STATE.settings.beatTempo;
-  return (typeof t==='number'&&t>=BEAT_TEMPO_MIN&&t<=BEAT_TEMPO_MAX)?t:78;}
+/* v554: each track keeps its own tempo, because a speed that suits the war
+   drums drags the motivational one. The classic beat stays in `beatTempo`, so
+   an existing choice is untouched; the others live in `trackTempo`, absent
+   until moved, and absent means the speed the track was written at. */
+function beatTempoPref(id){const k=beatTrack(id||beatTrackPref()),S=STATE.settings||{};
+  const t=k.id==='lofi'?S.beatTempo:(S.trackTempo&&typeof S.trackTempo==='object'?S.trackTempo[k.id]:undefined);
+  return (typeof t==='number'&&t>=BEAT_TEMPO_MIN&&t<=BEAT_TEMPO_MAX)?t:k.tempo;}
 /* Re-render after storing. Without it the preset chips did change the tempo —
    the beat restarted at the new BPM — but the slider, the "92 BPM" label and
    the chip highlight all kept showing the old value, so tapping one looked
    like it had done nothing at all. */
 function setBeatTempo(bpm){
   if(!STATE.settings)STATE.settings={};
-  STATE.settings.beatTempo=clamp(parseInt(bpm)||78,BEAT_TEMPO_MIN,BEAT_TEMPO_MAX);
+  const k=beatTrack(beatTrackPref()),v=clamp(parseInt(bpm)||k.tempo,BEAT_TEMPO_MIN,BEAT_TEMPO_MAX);
+  if(k.id==='lofi')STATE.settings.beatTempo=v;
+  else{if(!STATE.settings.trackTempo||typeof STATE.settings.trackTempo!=='object'||Array.isArray(STATE.settings.trackTempo))STATE.settings.trackTempo={};
+    STATE.settings.trackTempo[k.id]=v;}
   save();haptic(8);
-  if(BEAT&&BEAT.on){beatStop();beatStart();}
+  if(BEAT&&BEAT.on){if(BEAT.prev)beatPreview(BEAT.prev,true);else{beatStop();beatStart();}}
   if(TAB==='guide')try{renderGuide();}catch(e){}
 }
 /* ---- #7 New-version update toast ---- */
@@ -27585,17 +27773,19 @@ h+=`<div class="section-label">What changes, and when</div>
     <div style="padding:4px 0 2px">
       <div class="row" style="justify-content:space-between"><span class="tiny muted">Beep &amp; countdown volume</span><span class="tiny muted" id="cvLbl">${Math.round(cueVolPref()*100/CUE_VOL_DEFAULT)}%</span></div>
       <input type="range" aria-label="Beep and countdown volume" min="${CUE_VOL_MIN}" max="${CUE_VOL_MAX}" step="0.05" value="${cueVolPref()}" aria-valuetext="${Math.round(cueVolPref()*100/CUE_VOL_DEFAULT)}%" oninput="$('#cvLbl').textContent=Math.round(this.value*100/CUE_VOL_DEFAULT)+'%';this.setAttribute('aria-valuetext',$('#cvLbl').textContent)" onchange="setCueVol(this.value);beep(920,.17,0.92)" style="width:100%">
-      <div class="tiny muted" style="margin-bottom:4px">Plays a sample as you let go. The beat ducks under the cues that matter, so these stay audible over the music.</div>
+      <div class="tiny muted" style="margin-bottom:4px">Plays a sample as you let go. The music drops under the cues that matter, so these stay audible over it.</div>
     </div>
-    <div class="row" style="justify-content:space-between;padding:6px 0"><span>Workout beat <span class="tiny muted">· hip-hop, auto-ducks for the coach</span></span><button class="chip ${STATE.settings.beat!==false?'on':''}"${pressed(STATE.settings.beat!==false)} onclick="toggleSetting('beat')">${STATE.settings.beat!==false?'On':'Off'}</button></div>
+    <div class="row" style="justify-content:space-between;padding:6px 0"><span>Workout music <span class="tiny muted">· quieter while the coach speaks</span></span><button class="chip ${STATE.settings.beat!==false?'on':''}"${pressed(STATE.settings.beat!==false)} onclick="toggleSetting('beat')">${STATE.settings.beat!==false?'On':'Off'}</button></div>
     ${STATE.settings.beat!==false?`<div style="padding:4px 0 2px">
-      <div class="row" style="justify-content:space-between"><span class="tiny muted">Beat volume</span><span class="tiny muted" id="bvLbl">${Math.round(beatVolPref()*100)}%</span></div>
-      <input type="range" aria-label="Beat volume" min="${BEAT_VOL_MIN}" max="${BEAT_VOL_MAX}" step="0.05" value="${beatVolPref()}" aria-valuetext="${Math.round(beatVolPref()*100)}%" oninput="$('#bvLbl').textContent=Math.round(this.value*100)+'%';this.setAttribute('aria-valuetext',$('#bvLbl').textContent)" onchange="setBeatVol(this.value)" style="width:100%">
-      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="tiny muted">Beat tempo</span><span class="tiny muted" id="beatTempoLbl">${beatTempoPref()} BPM</span></div>
-      <input type="range" aria-label="Beat tempo in beats per minute" min="60" max="110" step="2" value="${beatTempoPref()}" oninput="$('#beatTempoLbl').textContent=this.value+' BPM'" onchange="setBeatTempo(this.value)" style="width:100%">
-      <div class="btnrow" style="gap:6px;margin-top:6px">${[[70,'😌 Chill 70'],[78,'🎧 Classic 78'],[92,'🔥 Hype 92']].map(([bpm,label])=>
+      <div role="group" aria-label="Music track">${BEAT_TRACKS.map(k=>{const on=beatTrackPref()===k.id,pv=!!(BEAT&&BEAT.prev===k.id);
+        return `<div class="row" style="justify-content:space-between;gap:8px;margin-bottom:8px"><button class="chip ${on?'on':''}"${pressed(on)} data-beat-track="${k.id}" style="display:block;flex:1;min-width:0;text-align:left;line-height:1.35;border-radius:14px" onclick="setBeatTrack('${k.id}')"><b>${k.name}</b><br><span class="tiny" style="opacity:.85">${k.sub}</span></button><span style="flex:none"><button class="chip" data-beat-prev="${k.id}" aria-label="${pv?'Stop the preview of ':'Preview '}${k.name}" onclick="beatPreview('${k.id}')">${pv?'■ Stop':'▶ Preview'}</button></span></div>`;}).join('')}</div>
+      <div class="row" style="justify-content:space-between"><span class="tiny muted">Music volume</span><span class="tiny muted" id="bvLbl">${Math.round(beatVolPref()*100)}%</span></div>
+      <input type="range" aria-label="Music volume" min="${BEAT_VOL_MIN}" max="${BEAT_VOL_MAX}" step="0.05" value="${beatVolPref()}" aria-valuetext="${Math.round(beatVolPref()*100)}%" oninput="$('#bvLbl').textContent=Math.round(this.value*100)+'%';this.setAttribute('aria-valuetext',$('#bvLbl').textContent)" onchange="setBeatVol(this.value)" style="width:100%">
+      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="tiny muted">${beatTrack(beatTrackPref()).name} tempo</span><span class="tiny muted" id="beatTempoLbl">${beatTempoPref()} BPM</span></div>
+      <input type="range" aria-label="${beatTrack(beatTrackPref()).name} tempo in beats per minute" min="60" max="110" step="2" value="${beatTempoPref()}" oninput="$('#beatTempoLbl').textContent=this.value+' BPM'" onchange="setBeatTempo(this.value)" style="width:100%">
+      <div class="btnrow" style="gap:6px;margin-top:6px">${beatTrack(beatTrackPref()).presets.map(([bpm,label])=>
         `<button class="chip ${beatTempoPref()===bpm?'on':''}"${pressed(beatTempoPref()===bpm)} onclick="setBeatTempo(${bpm})">${label}</button>`).join('')}</div>
-      <div class="row" style="justify-content:space-between;margin-top:8px"><span class="tiny muted">The beat plays during timers, guided reps, warm-up &amp; cool-down.</span><button class="chip" onclick="beatPreview()">▶ Preview</button></div>
+      <div class="tiny muted" style="margin-top:8px">Each track keeps its own tempo. The music plays during timers, guided reps, warm-up &amp; cool-down.</div>
     </div>`:''}
     ${trainingDaysHTML()}
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Deload week <span class="tiny muted">· lighter sets &amp; targets to recover</span></span><button class="chip ${deloadOn()?'on':''}"${pressed(deloadOn())} onclick="toggleDeload()">${deloadOn()?'On':'Off'}</button></div>
@@ -30006,6 +30196,13 @@ function normalizeState(){
      node, so an out-of-band value is loud rather than merely wrong. */
   if(typeof STATE.settings.beatVol!=='number'||!isFinite(STATE.settings.beatVol))STATE.settings.beatVol=0.55;
   else STATE.settings.beatVol=clamp(STATE.settings.beatVol,BEAT_VOL_MIN,BEAT_VOL_MAX);
+  /* v554: membership for the track, the band for each tempo. Both are the
+     athlete's choice, so both travel in a backup; absent stays absent. */
+  if(STATE.settings.beatTrack!==undefined&&(STATE.settings.beatTrack==='lofi'||!BEAT_TRACKS.some(t=>t.id===STATE.settings.beatTrack)))delete STATE.settings.beatTrack;
+  if(STATE.settings.trackTempo!==undefined){const T=STATE.settings.trackTempo;
+    if(!T||typeof T!=='object'||Array.isArray(T))delete STATE.settings.trackTempo;
+    else{for(const k in T)if(k==='lofi'||!BEAT_TRACKS.some(t=>t.id===k)||typeof T[k]!=='number'||!isFinite(T[k]))delete T[k];else T[k]=clamp(Math.round(T[k]),BEAT_TEMPO_MIN,BEAT_TEMPO_MAX);
+      if(!Object.keys(T).length)delete STATE.settings.trackTempo;}}
   // The palette shipped with the redesign is Mint; move existing installs off the
   // old orange default once, while leaving a deliberate accent choice alone.
   if(!STATE.profile._mintTheme){if(!STATE.settings.theme||STATE.settings.theme==='ember')STATE.settings.theme=THEME_DEFAULT;STATE.profile._mintTheme=true;}

@@ -590,6 +590,13 @@ export default async function () {
       if (btn) btn.click();
       const panel = document.querySelector('#plLiftPanel');
       const input = document.querySelector('#lf-l-0');
+      /* A sheet an EARLIER block closed leaves a see-through shield over the
+         page for 350ms (tapShield), and block 5d closes one since v553. On a
+         fast runner this block arrived inside that window and the shield, an
+         unnamed DIV, took the tap (CI on v554). Wait for it to lift. One that
+         never lifts still fails the check below. */
+      const shielded = () => [...document.body.children].some(d => d.style.zIndex === '9999');
+      for (let i = 0; i < 40 && shielded(); i++) await new Promise(res => setTimeout(res, 25));
       let reachable = false, hit = '';
       if (input) {
         input.scrollIntoView({ block: 'center' });
