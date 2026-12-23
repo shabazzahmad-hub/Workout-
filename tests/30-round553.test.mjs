@@ -373,6 +373,12 @@ export default async function run() {
     const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const ver = (/const APP_VERSION='(\d+)'/.exec(SRC) || [])[1];
     t.ok('the round ships as v553 or later', +ver >= 553, ver);
+    /* The privacy page said a reset deletes everything while a copy stayed (v558). */
+    const pol = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
+    const li = (/<li><b>Delete everything<\/b>([\s\S]*?)<\/li>/.exec(pol) || [])[1] || '';
+    t.eq('the privacy page gives the days the undo copy really stays', (/undo copy[^.]*photos included[^.]*stays on this device for (\d+) days/.exec(li) || [])[1],
+      (/const UNDO_DAYS=(\d+)/.exec(SRC) || [])[1]);
+    t.ok('and names the button that removes it sooner', /Delete the copy for good/.test(li) && />Delete the copy for good<\/button>/.test(SRC), li);
     t.eq('nothing on screen calls the erase directly', (SRC.match(/onclick="hardReset\(/g) || []).length, 0);
   }
 

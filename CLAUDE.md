@@ -24684,8 +24684,9 @@ finished-program screen only. Suite 30 covers all of this.
   off every `onclick`.
 - Not mutation-tested: this round's sandbox had no browser, so suite 30 ran in
   CI only.
-- `privacy.html` still names "Reset all data" as the way to delete everything.
-  The button keeps that name; the 30-day copy is not described there yet.
+- `privacy.html` names "Reset all data" as the way to delete everything, and since
+  v558 it says that an undo copy stays for 30 days. Suite 30 holds its number to
+  `UNDO_DAYS` and its button name to the one on screen.
 
 ## Two more tracks, written in the app rather than fetched (v554)
 
