@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 31 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 32 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23582,7 +23582,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 31 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 32 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24684,8 +24684,9 @@ finished-program screen only. Suite 30 covers all of this.
   off every `onclick`.
 - Not mutation-tested: this round's sandbox had no browser, so suite 30 ran in
   CI only.
-- `privacy.html` still names "Reset all data" as the way to delete everything.
-  The button keeps that name; the 30-day copy is not described there yet.
+- `privacy.html` names "Reset all data" as the way to delete everything, and since
+  v558 it says that an undo copy stays for 30 days. Suite 30 holds its number to
+  `UNDO_DAYS` and its button name to the one on screen.
 
 ## Two more tracks, written in the app rather than fetched (v554)
 
@@ -24727,3 +24728,47 @@ Found by walking the published v553 as an emulated Android phone (touch, 412x839
 360x616 and 320x560) at all three text sizes. Suite 30 part H holds it. A sheet
 is only wrong when it is TALLER than the limit, so the check opens the two tall
 ones and guards that they are.
+
+## The default beat was boring, so it was replaced, not joined (v556)
+
+The athlete asked for the lo-fi beat to go and for something metallic and
+military in its place. **Steel March** (`steel`) is now first in `BEAT_TRACKS`,
+which is what makes it the default. The v554 section above still describes the
+engine; what it says about `lofi`, the crackle and the fallback is history.
+
+- **The lo-fi engine is deleted**, not hidden: every track is a `start` and a
+  `step`, and `beatStart()` has one path.
+- **Nobody had `lofi` stored** (absent meant the default), so everyone who never
+  chose moves by itself. `settings.beatTempo` was that beat's speed and is
+  dropped: a 70 left over from it would have slowed the new track.
+- **Retiring a stored key trips the "your data was repaired" note** unless it is
+  in `RETIRED_KEYS`, which `_normTouchedExisting()` reads. Add any setting you
+  remove to that list.
+- `kAmp()` is one shared overdrive for the whole chord. Distorting each note on
+  its own sounds like three buzzers, because the grind comes from the notes
+  being clipped TOGETHER.
+- A phone that cannot make the hall effect plays the track dry.
+
+## Two schemes that recolour the surfaces (v557)
+
+The athlete asked for a military olive and brass, and for black and red. Mint,
+Ember, Ion and Ice only change the accent, over the navy. A theme with
+`look:true` also gets `data-look="<key>"` on `<html>`, and the LOOKS block at the
+end of the stylesheet gives it its own backgrounds, text and status colours.
+`applyTheme()` sets or removes the attribute on every path, before the default's
+early return, so a look cannot leak into the older four; suite 34 part A pins
+what those four paint, value by value.
+
+- **An accent must not be a status.** In Black & Red the accent is the colour an
+  error had. There an error or a delete is orange, a warning is yellow, and a
+  middling score (`--st-mid`) is steel. Any new inline status colour goes through
+  `--pink`, `--red`, `--gold`, `--green` or `--st-mid`, never `--fire`.
+- **A new hard-coded colour shows up in a look.** Suite 34 part C opens 49
+  screens, pop-ups and player phases in each look at two text sizes, measures
+  every word (4.5:1, or 3:1 when large), and fails on anything still navy or mint.
+- **Measure where an animation ends.** The first sweep reported about 60 faults
+  that were `.view` fading in. It finishes every animation first now. The real one
+  among them was a chosen training day, red words on a red fill at 1.2:1.
+- `undoErase()` called `applyTheme()` with no name, which painted Mint until the
+  next launch. It passes the restored theme now.
+- The share cards drawn on a canvas keep the Mint brand in every scheme.
