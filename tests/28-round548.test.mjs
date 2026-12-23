@@ -267,7 +267,7 @@ export default async function run() {
     const ring = ringHTML(57, 'Core Score');
     go('guide'); await new Promise(r => setTimeout(r, 60));
     const cue = document.querySelector('input[aria-label="Beep and countdown volume"]');
-    const beat = document.querySelector('input[aria-label="Beat volume"]');
+    const beat = document.querySelector('input[aria-label="Music volume"]');
     const o = { ringHidden: /<svg[^>]*aria-hidden="true"/.test(ring), cue: cue && cue.getAttribute('aria-valuetext'),
       beat: beat && beat.getAttribute('aria-valuetext'), cueLbl: (document.querySelector('#cvLbl') || {}).textContent };
     if (cue) { cue.value = String(CUE_VOL_DEFAULT); cue.dispatchEvent(new Event('input')); o.cueAfter = cue.getAttribute('aria-valuetext'); }
