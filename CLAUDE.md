@@ -24822,9 +24822,10 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
   or a stretch, and its recording no longer matches: suite 37 fails by name, and
   until it is recorded again the phone's own voice says that line. Never fix that
   by loosening the check.
-- **A changed recording needs a new folder number** (`VOICE_DIR` in index.html AND
-  sw.js). The worker keeps a file for good and never asks again. Adding files needs
-  no new number. Run `node tools/voice-cast.mjs` after any change.
+- **A changed recording needs a new folder.** For some coaches: `"dir"` in
+  `tools/voice-cast.json` (canarmy-2), and the old folder's name in `VOICE_RETIRED`
+  in sw.js. For all of them: a new number (`VOICE_DIR` in index.html AND sw.js). The
+  worker keeps a file for good and never asks again. Adding files needs neither. Run `node tools/voice-cast.mjs` after any change.
 - **A set is never silent.** Missing, slow (`REC_WAIT_MS`), broken, locked or offline:
   every path ends in `_deviceSpeak()`. Lines with the athlete's own numbers (brief,
   recap, readiness) are always the phone's voice.
@@ -24839,8 +24840,12 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - The harness serves the page WITHOUT recordings unless a suite passes
   `{ voices: true }`, because the older suites assert on the phone's voice.
 - The voices are described by accent as their maker states it (`tools/voice-cast.json`:
-  a American, b British, e Spanish, h Hindi, i Italian, j Japanese, p Portuguese).
+  a American, b British, c Canadian, u Australian, e Spanish, h Hindi, i Italian, j Japanese, p Portuguese).
   Never call one anything the maker does not say.
+- **Three coaches use VCTK voices, not Kokoro (v561)**: Canadian Army Instructor
+  (speaker p312, Canadian, Hamilton), Strongman (p326, Australian, Sydney) and
+  Wrestling Coach (p374, Australian). VCTK is CC BY 4.0, so the credit in the coach
+  list (`VOICE_CREDIT_FULL`) and on the privacy page has to stay while they do.
 - **THE NUMBER OF VOICES IS COUNTED, NEVER TYPED** (`castVoices()`, from
   `tools/voice-cast.json` through the VOICE_CAST block). The athlete found Settings
   saying "5 different voices" beside 44 recorded coaches. The phone's own voices are

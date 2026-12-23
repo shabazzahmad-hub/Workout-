@@ -23,7 +23,7 @@ import * as acorn from 'acorn';
 import { chromium } from 'playwright';
 import { serve, suite, seedAthlete, waitForBoot, ROOT } from './lib/harness.mjs';
 import { SCREENS, SEED } from './34-round557.test.mjs';
-import { block, expected, readPack, render, voiceDir } from '../tools/voice-cast.mjs';
+import { block, folder, expected, readPack, render, voiceDir } from '../tools/voice-cast.mjs';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function pick(src, names) {
@@ -79,18 +79,27 @@ export default async function run() {
   t.eq('A2 every coach has a recorded voice', APP.coaches.map(c => c.id).filter(id => !V.order.includes(id)), []);
   t.eq('A3 no two coaches share one', new Set(V.order.map(id => V.sound[id].split('+').sort().join('+'))).size, APP.coaches.length);
   t.ok('A3 and they are both men and women', V.women.length >= 12 && V.order.length - V.women.length >= 12, V.women.length);
+  /* A phone keeps a recording for good. One changed in place would go on being heard
+     as it was, so a coach recorded again has a folder of his own and the old one is
+     gone from the app and swept off the phone (v561). */
+  const again = V.order.filter(id => folder(id) !== id);
+  t.eq('A3 the coaches recorded again are read from their new folders', Object.keys(V.at).sort(), again.slice().sort());
+  t.ok('A3 guard: there are such coaches', again.length >= 3, again);
+  t.eq('A3 their old folders are not shipped', again.filter(id => fs.existsSync(path.join(ROOT, DIR, id))), []);
+  t.eq('A3 and the worker is told to sweep them', again.filter(id => !(new RegExp("VOICE_RETIRED = \\[[^\\]]*'" + id + "'")).test(SW)), []);
+  t.eq('A3 every folder belongs to a coach', fs.readdirSync(path.join(ROOT, DIR)).filter(d => !V.order.some(id => folder(id) === d)), []);
   const packs = {}, broken = [];
   for (const id of V.order) {
     packs[id] = {};
-    for (const f of fs.readdirSync(path.join(ROOT, DIR, id))) {
-      try { packs[id][f.replace('.bin', '')] = readPack(path.join(ROOT, DIR, id, f)); } catch (e) { broken.push(String(e.message).slice(-120)); }
+    for (const f of fs.readdirSync(path.join(ROOT, DIR, folder(id)))) {
+      try { packs[id][f.replace('.bin', '')] = readPack(path.join(ROOT, DIR, folder(id), f)); } catch (e) { broken.push(String(e.message).slice(-120)); }
     }
   }
   t.eq('A4 every file is whole, with sound behind every line it lists', broken, []);
   /* The same bytes in two coaches' files would be one coach speaking as another. */
   const owner = new Map(), shared = new Set(); let clips = 0;
   for (const id of V.order) for (const f of Object.keys(packs[id])) {
-    const b = fs.readFileSync(path.join(ROOT, DIR, id, f + '.bin')), at = 8 + b.readUInt32LE(4);
+    const b = fs.readFileSync(path.join(ROOT, DIR, folder(id), f + '.bin')), at = 8 + b.readUInt32LE(4);
     for (const [o, l] of Object.values(packs[id][f])) { clips++; const h = crypto.createHash('md5').update(b.subarray(at + o, at + o + l)).digest('hex'); if (owner.has(h) && owner.get(h) !== id) shared.add(id + '/' + f); owner.set(h, id); }
   }
   t.ok('A4 guard: the sound itself was compared', clips > 30000, clips);
@@ -312,13 +321,13 @@ export default async function run() {
     /* Mr Shabazz, from Settings on his own phone, Dec 23, 2026: "it should not be 5
        voices, it is now actually 44 voices ... look at the app completed and ensure
        everything synchronizes and reflects the changes". */
-    const STALE = /deepest available|different voices in use|\bvoices? in use\b|every coach (is using|uses) one voice|each coach keeps its own voice|give one coach its own voice|which voices is this phone using|premium (ai )?voice|\bneural\b|\bazure\b|allure|microsoft voice|speech key|\bpersonas?\b.*\b(16|38)\b|\(rotates\)|API keys stay|All four off/i;
+    const STALE = /deepest available|different voices in use|\bvoices? in use\b|every coach (is using|uses) one voice|each coach keeps its own voice|give one coach its own voice|which voices is this phone using|premium (ai )?voice|\bneural\b|\bazure\b|allure|microsoft voice|speech key|\bpersonas?\b.*\b(16|38)\b|\(rotates\)|none of them is a real person|API keys stay|All four off/i;
     const counts = txt => [...txt.matchAll(/\b(\d+)\s+(?:different |recorded |coach )?(voices|coaches)\b(?! on this phone)/gi)].map(m => m[0]);
     const N = APP.coaches.length, p = await newPage(() => { window.confirm = () => true; });
     await seedAthlete(p); await p.evaluate(SEED);
     const app = await p.evaluate(() => ({ n: castVoices(), names: COACHES.map(c => castVoiceName(c.id)), women: COACHES.filter(c => VOICE_WOMEN.includes(c.id)).map(c => castVoiceName(c.id)) }));
     t.eq('G1 the cast really is one voice for each coach', app.n, N);
-    t.eq('G1 and each is described by the accent its maker gives it', app.names.filter(x => !/^(American|British|Spanish|Hindi|Italian|Japanese|Brazilian Portuguese)( and (American|British|Japanese))? (man|woman)( · blend of two voices)?$/.test(x)), []);
+    t.eq('G1 and each is described by the accent its maker gives it', app.names.filter(x => !/^(American|British|Canadian|Australian|Spanish|Hindi|Italian|Japanese|Brazilian Portuguese)( and (American|British|Japanese))? (man|woman)( · blend of two voices)?$/.test(x)), []);
     t.eq('G1 a woman is called a woman, a man a man', app.women.length === V.women.length && app.women.every(x => / woman/.test(x)) && app.names.filter(x => / woman/.test(x)).length === V.women.length, true);
     await p.evaluate(SCREENS);
     const seen = await p.evaluate(async () => {
@@ -360,6 +369,16 @@ export default async function run() {
     t.eq('G4 and each button plays that coach\'s recording, even on a phone with an old voice picked', old.heard, [['marine', true, 0], ['femdrill', true, 0], ['strongman', true, 0]]);
     t.eq('G4 listening does not change the coach you train with', old.kept, 'marine');
     t.ok('G4 the old pick is called what it is now, the backup', /same backup voice/.test(old.set) && old.set.includes(`${N} different voices`), '');
+    /* The Canadian and Australian voices come from VCTK, whose licence asks for a credit
+       wherever they are used: makers, source, licence, and that it was changed. */
+    const cr = await p.evaluate(() => { openCast(); const el = document.querySelector('#voiceCredit'), rows = Object.fromEntries([...document.querySelectorAll('#castRows [data-cast]')].map(r => [r.dataset.cast, r.innerText]));
+      const o = { txt: el ? el.innerText : '', links: el ? [...el.querySelectorAll('a')].map(a => a.href) : [], rows, sounds: VOICE_SOUND }; closeSheet(); return o; });
+    const credited = x => /CSTR VCTK Corpus/.test(x) && /Yamagishi/.test(x) && /Veaux/.test(x) && /MacDonald/.test(x) && /University of Edinburgh/.test(x) && /changed/i.test(x);
+    const LINKS = ['https://doi.org/10.7488/ds/2645', 'https://creativecommons.org/licenses/by/4.0/'], pv = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
+    t.eq('G6 the Canadian and the two Australians are named as such', ['canarmy', 'strongman', 'wrestle'].map(id => (/(Canadian|Australian) (man|woman)/.exec(cr.rows[id]) || [])[0]), ['Canadian woman', 'Australian man', 'Australian man']);
+    t.eq('G6 and nobody else is', Object.keys(cr.sounds).filter(id => /^[cu]/.test(cr.sounds[id])).sort(), ['canarmy', 'strongman', 'wrestle']);
+    t.ok('G6 their makers are credited beside them', credited(cr.txt) && LINKS.every(l => cr.links.includes(l)), cr);
+    t.ok('G6 and on the privacy page', credited(pv.replace(/<[^>]+>/g, ' ')) && LINKS.every(l => pv.includes(l)), '');
     t.eq('G no page errors', p.errs, []);
     await p.context().close();
 
@@ -382,7 +401,7 @@ export default async function run() {
   const url = DIR + 'drill/s.bin', at = '/' + url;
   await pg.evaluate(async () => {
     const old = await caches.open('coreforge-voice-1'); await old.put('./voice/0/drill/s.bin', new Response('old'));
-    const other = await caches.open('otherapp-v1'); await other.put('./voice/0/x.bin', new Response('theirs'));
+    await old.put('./' + 'voice/1/strongman/s.bin', new Response('retired')); const other = await caches.open('otherapp-v1'); await other.put('./voice/0/x.bin', new Response('theirs'));
     await navigator.serviceWorker.register('./sw.js'); const reg = await navigator.serviceWorker.ready, w = reg.active;
     if (w.state !== 'activated') await new Promise(r => { w.addEventListener('statechange', () => w.state === 'activated' && r()); setTimeout(r, 15000); });
     if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r); setTimeout(r, 5000); });
@@ -395,7 +414,7 @@ export default async function run() {
   g.eq('F1 a recording is downloaded once', srv.hits(at) - h0, 1);
   g.ok('F1 and is the whole file every time', f1.n.every(n => n === fs.statSync(path.join(ROOT, url)).size), f1.n);
   g.eq('F2 it is kept outside the version, so an update keeps it', [f1.held, f1.ver], [[at], 0]);
-  g.ok('F2 recordings from a retired folder went, another app\'s did not', !f1.held.some(p => /voice\/0/.test(p)) && f1.theirs, f1);
+  g.ok('F2 recordings from a retired folder went, another app\'s did not', !f1.held.some(p => /voice\/0|voice\/1\/strongman\//.test(p)) && f1.theirs, f1);
   srv.fail500('s.bin');
   const f3 = await pg.evaluate(async ([a, b]) => { const r = await fetch(a), q = await fetch(b); return [r.status, q.status, !!(await (await caches.open('coreforge-voice-1')).match(b))]; }, ['./' + url, './' + DIR + 'viking/s.bin']);
   srv.failClear();

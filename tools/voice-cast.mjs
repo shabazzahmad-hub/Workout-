@@ -42,13 +42,16 @@ export function readPack(file) {
   return ix;
 }
 
+/* A coach recorded again lives in a folder of his own name plus a number. */
+export const folder = id => CAST[id].dir || id;
+
 export function expected(html) {
   const dir = path.join(ROOT, voiceDir(html));
-  const has = (id, p) => fs.existsSync(path.join(dir, id, p + '.bin'));
+  const has = (id, p) => fs.existsSync(path.join(dir, folder(id), p + '.bin'));
   const order = Object.keys(CAST).filter(id => has(id, 's') && has(id, 'n'));
   const cover = {};
   order.forEach((id, i) => {
-    for (const f of fs.readdirSync(path.join(dir, id))) {
+    for (const f of fs.readdirSync(path.join(dir, folder(id)))) {
       const k = f.replace(/\.bin$/, '');
       if (/^[xf]-/.test(k)) cover[k] = (cover[k] || 0n) | (1n << BigInt(i));
     }
@@ -59,12 +62,14 @@ export function expected(html) {
      page counts the different ones, so the number on screen cannot be typed wrong. */
   const sound = {};
   for (const id of order) sound[id] = CAST[id].voice.split('+').map(x => x.split(':')[0]).join('+');
-  return { order, women: order.filter(id => CAST[id].woman), sound, cover: masks };
+  const at = {};
+  for (const id of order) if (folder(id) !== id) at[id] = folder(id);
+  return { order, women: order.filter(id => CAST[id].woman), sound, at, cover: masks };
 }
 
 export function render(v) {
   return BEGIN + ' — written by tools/voice-cast.mjs from the files in voice/; never edit by hand */\n' +
-    'const VOICE_ORDER=' + JSON.stringify(v.order) + ',VOICE_WOMEN=' + JSON.stringify(v.women) + ',VOICE_SOUND=' + JSON.stringify(v.sound) + ',VOICE_COVER=' + JSON.stringify(v.cover) + ';\n' + END;
+    'const VOICE_ORDER=' + JSON.stringify(v.order) + ',VOICE_WOMEN=' + JSON.stringify(v.women) + ',VOICE_SOUND=' + JSON.stringify(v.sound) + ',VOICE_AT=' + JSON.stringify(v.at) + ',VOICE_COVER=' + JSON.stringify(v.cover) + ';\n' + END;
 }
 
 export function block(html) {
