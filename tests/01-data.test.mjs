@@ -1518,12 +1518,14 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
   }
 
-  /* ---- ten Week 1 movements ship their clips (v562) ---------------------
+  /* ---- the Week 1 movements ship their clips (ten in v562, ten in v563) ---
      Ten at once is ten chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
     const keys = ['squatjack', 'sideplankreach', 'sbagshuttle', 'hollowflutter', 'reverselunge',
-      'kbrow', 'reverseplank', 'bicycle', 'dbfloor', 'hiplift'];
+      'kbrow', 'reverseplank', 'bicycle', 'dbfloor', 'hiplift',
+      'standingoblique', 'kbrenegade', 'hindupushup', 'inclinepushup', 'vertcrunch',
+      'tempopushup', 'dbrdl', 'chinup', 'dbpallof', 'pikepushup'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {
@@ -1534,7 +1536,7 @@ export default async function run() {
       t.ok(`and the ${c.k} clip names its maker`, c.html.includes('<div class="pl-vidby">Made with Kling AI</div>'), c.html);
     }
     const near = await page.evaluate(() => ['kbswing', 'sideplank'].filter(k => EX[k]).map(k => ({ k, html: plRingMediaHTML(EX[k]) })));
-    t.ok('FLOOR: a neighbouring movement shows none of the ten', near.length > 0
+    t.ok('FLOOR: a neighbouring movement shows none of them', near.length > 0
       && near.every(n => n.html.length > 0 && !keys.some(k => n.html.includes(`ex-${k}.mp4`))), near);
   }
 
