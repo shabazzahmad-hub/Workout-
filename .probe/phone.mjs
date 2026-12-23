@@ -39,7 +39,7 @@ const fit = (p, root) => p.evaluate(async rootSel => {
   if (rootSel === '#sheet') { o.top = Math.round(rr.top); o.bottom = Math.round(rr.bottom); if (rr.top < 0) o.bad.push('sheet top cut by ' + Math.round(-rr.top)); if (rr.bottom > innerHeight + 1) o.bad.push('sheet bottom past screen'); }
   o.pageWide = document.documentElement.scrollWidth - innerWidth; if (o.pageWide > 1) o.bad.push('page scrolls sideways ' + o.pageWide);
   if (root.scrollWidth - root.clientWidth > 1) o.bad.push('scrolls sideways inside ' + (root.scrollWidth - root.clientWidth));
-  const B = [...root.querySelectorAll('button,input:not([type=file]),select')].filter(b => b.offsetParent !== null); o.n = B.length;
+  const B = [...root.querySelectorAll('button,input:not([type=file]),select')].filter(b => b.offsetParent !== null && b.checkVisibility()); o.n = B.length;
   for (const b of B) { const t = (b.textContent.trim() || b.id || b.getAttribute('aria-label') || b.tagName).slice(0, 40);
     b.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise(r => setTimeout(r, 60));
     const r = b.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;

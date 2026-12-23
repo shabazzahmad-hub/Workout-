@@ -19,7 +19,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package.json') }}
       - run: npx playwright install --with-deps chromium
-      - run: PROBE=local node .probe/phone.mjs 2>&1 | tee probe-log.txt
+      - run: node .probe/phone.mjs 2>&1 | tee probe-log.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
