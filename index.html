@@ -15267,6 +15267,8 @@ function dealCoach(key){
   const rested=id=>can(id)&&Q.r.indexOf(id)<0;
   let i=find(rested);
   if(i<0){Q.q=Q.q.concat(_shuffledCoaches());i=find(rested);}
+  // everyone who has this move recorded spoke lately: take whoever has rested the longest
+  if(i<0){const far=Q.r.find(can);if(far)i=find(id=>id===far);}
   if(i<0)i=find(can);
   if(i<0)i=Math.max(0,find(id=>id!==last));
   const id=Q.q.splice(i,1)[0];
