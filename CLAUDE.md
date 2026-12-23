@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 30 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 31 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23582,7 +23582,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 30 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 31 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24686,3 +24686,44 @@ finished-program screen only. Suite 30 covers all of this.
   CI only.
 - `privacy.html` still names "Reset all data" as the way to delete everything.
   The button keeps that name; the 30-day copy is not described there yet.
+
+## Two more tracks, written in the app rather than fetched (v554)
+
+The athlete asked for a menacing track and a motivational one beside the beat.
+Both are original and synthesised with Web Audio, so there is no licence to
+carry, no file to precache and nothing to download. They heard a sample of each
+and approved it before it went in. Suite 31 covers all of this.
+
+- **`BEAT_TRACKS`** is the list: `lofi` (Classic, the default), `iron` (Iron
+  Drums) and `high` (High Ground). A new track is one entry with a `start` that
+  builds its mixer and a `step` called once per 16th note.
+- **`BEAT.master` is shared**, so the volume slider, `beatDuck()` and
+  `beatStop()` are the same code for all three. The new two skip the lo-fi
+  low-pass and the crackle, which would dull a snare.
+- **`settings.beatTrack` and `settings.trackTempo` are absent by default.**
+  Absent means Classic, and each track's own written speed. `beatTempo` still
+  belongs to Classic alone, so an existing choice did not move. Both travel in a
+  backup.
+- **`BEAT.prev` marks a Settings preview.** A session that starts during one
+  gets the chosen track, and the preview's timer can only stop a preview. The
+  old timer stopped whatever was playing unless a sheet was open.
+- A stalled timer (a screen that locked) counts the steps it missed instead of
+  firing them together. The classic beat still does the old thing.
+- If the phone cannot build the mixer, the classic beat plays.
+- Suite 31 renders each track at 100% volume in a real browser and fails if it
+  clips, goes silent or jumps at the loop. It cannot judge how one SOUNDS: any
+  change to the notes or the levels goes back to the athlete as a sample first.
+
+## A sheet's height limit is zoomed with its text (v555)
+
+`#sheet` carries `zoom:var(--cf-ts)`, so every length inside its own rule is
+multiplied too: `max-height:92vh` was 106% of the screen at Large and 120% at
+Larger. The sheet sits on the bottom edge, so the surplus went off the TOP, with
+the title and the first lines in it, and scrolling the sheet could not bring them
+back. The limit is now `calc(92vh / var(--cf-ts,1))`. Any `vh` or `vw` limit on a
+zoomed element needs the same division.
+
+Found by walking the published v553 as an emulated Android phone (touch, 412x839,
+360x616 and 320x560) at all three text sizes. Suite 30 part H holds it. A sheet
+is only wrong when it is TALLER than the limit, so the check opens the two tall
+ones and guards that they are.
