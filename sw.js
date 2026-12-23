@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v560';
+const CACHE = 'coreforge-v561';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -529,11 +529,14 @@ async function pruneMedia() {
    none of it is in the offline pack: a file is fetched the first time a workout
    needs it and kept from then on. Like the pictures they live outside the
    version's own cache, so an update does not download them again. They need no
-   hash list, because a recording that changes gets a new numbered folder; the
-   page's VOICE_DIR and this one must name the same folder. */
+   hash list, because a recording that changes gets a new folder: its coach's own
+   ("dir" in tools/voice-cast.json), or a new number for them all; the page's
+   VOICE_DIR and this one must name the same folder. */
 const VOICE = 'coreforge-voice-1';
 const VOICE_DIR = 'voice/1/';
 const VOICE_KEEP = 900;   // files; the oldest go first
+/* Coaches' folders that were recorded again somewhere else (v561). */
+const VOICE_RETIRED = ['canarmy', 'strongman', 'wrestle'];
 async function serveVoice(req) {
   let c = null;
   try { c = await caches.open(VOICE); const hit = await c.match(req); if (hit) return hit; } catch (e) {}
@@ -553,7 +556,10 @@ async function pruneVoice() {
   try {
     if (!await caches.has(VOICE)) return;
     const at = new URL(VOICE_DIR, self.registration.scope).pathname, c = await caches.open(VOICE);
-    for (const r of await c.keys()) if (!new URL(r.url).pathname.startsWith(at)) await c.delete(r);
+    for (const r of await c.keys()) {
+      const p = new URL(r.url).pathname;
+      if (!p.startsWith(at) || VOICE_RETIRED.includes(p.slice(at.length).split('/')[0])) await c.delete(r);
+    }
   } catch (e) {}
 }
 
