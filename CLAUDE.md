@@ -24727,3 +24727,23 @@ Found by walking the published v553 as an emulated Android phone (touch, 412x839
 360x616 and 320x560) at all three text sizes. Suite 30 part H holds it. A sheet
 is only wrong when it is TALLER than the limit, so the check opens the two tall
 ones and guards that they are.
+
+## The default beat was boring, so it was replaced, not joined (v556)
+
+The athlete asked for the lo-fi beat to go and for something metallic and
+military in its place. **Steel March** (`steel`) is now first in `BEAT_TRACKS`,
+which is what makes it the default. The v554 section above still describes the
+engine; what it says about `lofi`, the crackle and the fallback is history.
+
+- **The lo-fi engine is deleted**, not hidden: every track is a `start` and a
+  `step`, and `beatStart()` has one path.
+- **Nobody had `lofi` stored** (absent meant the default), so everyone who never
+  chose moves by itself. `settings.beatTempo` was that beat's speed and is
+  dropped: a 70 left over from it would have slowed the new track.
+- **Retiring a stored key trips the "your data was repaired" note** unless it is
+  in `RETIRED_KEYS`, which `_normTouchedExisting()` reads. Add any setting you
+  remove to that list.
+- `kAmp()` is one shared overdrive for the whole chord. Distorting each note on
+  its own sounds like three buzzers, because the grind comes from the notes
+  being clipped TOGETHER.
+- A phone that cannot make the hall effect plays the track dry.
