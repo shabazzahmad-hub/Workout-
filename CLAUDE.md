@@ -24783,7 +24783,8 @@ files. Neither failure was the change:
   than `VOICE_RESTART_MS` instead, and stops the get-ready countdown that moved the
   player off its rest after five seconds.
 - Suite 31 measured the peak of a mix made with `Math.random()` noise, so the
-  number moved between runs around its own limit. The noise is fixed in the test.
+  number moved between runs around its own limit (High Ground: 0.94 to 1.09 over
+  five noises, two samples over full scale at worst). The noise is fixed in the test.
 
 A check that depends on what an earlier block left behind, or on a random number,
 passes until the day it stops a release.

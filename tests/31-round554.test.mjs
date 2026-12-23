@@ -83,10 +83,12 @@ export default async function run() {
       const loop = bar * 16, ac = new OfflineAudioContext(2, Math.ceil((loop + bar * 2) * SR), SR);
       const master = ac.createGain(); master.gain.value = 1 * 0.9; master.connect(ac.destination);   // the slider at 100%
       const out = ac.createGain(); out.connect(master);
-      /* The drums and the hall are made of Math.random() noise, so the same mix
-         measured 1.05 on one run and 1.052 on the next, and stopped a release that had
-         not touched it (v558). A fixed noise makes this a check of the notes and
-         the levels, which are what a change can break. */
+      /* The drums and the hall are made of Math.random() noise, so the peak moves
+         with it: measured over 14, 5 and 5 different noises, Steel March 0.80 to 0.95,
+         Iron Drums 0.74 to 0.88, High Ground 0.94 to 1.09. Two releases that had not
+         touched the music stopped here (v558), on 1.052 and 1.089. A fixed noise
+         makes this a check of the notes and the levels, which are what a change can
+         break. At its worst High Ground had two samples over full scale. */
       const rnd = Math.random; let q = 1;
       Math.random = () => { q = (q + 0x6D2B79F5) | 0; let x = Math.imul(q ^ (q >>> 15), 1 | q); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
       let K; try { K = kitMake(ac, out); } finally { Math.random = rnd; }
