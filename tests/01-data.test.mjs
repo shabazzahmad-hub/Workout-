@@ -1502,6 +1502,22 @@ export default async function run() {
       r.sibling.length > 0 && !/ex-deadbug/.test(r.sibling), r.sibling);
   }
 
+  /* ---- the 8-count and the Bent-Knee Dragon Flag ship their clips (v559) ---
+     The Full Dragon Flag has straight legs, so it must keep its own photo. */
+  {
+    const r = await page.evaluate(() => ['count8', 'dragonflag'].map(k => ({ k, vid: EX[k].vid,
+      html: plRingMediaHTML(EX[k]), users: Object.keys(EX).filter(x => EX[x].vid === EX[k].vid) })));
+    const full = await page.evaluate(() => plRingMediaHTML(EX.dragonflagfull));
+    for (const c of r) {
+      t.eq(`${c.k} ships a video`, c.vid, `ex-${c.k}.mp4`);
+      t.ok(`the player emits the ${c.k} clip, with the photo as its poster`,
+        c.html.includes(`src="ex-${c.k}.mp4"`) && c.html.includes(`poster="ex-${c.k}.jpg"`), c.html);
+      t.eq(`and no other movement borrows the ${c.k} clip`, c.users, [c.k]);
+      t.ok(`and the ${c.k} clip names its maker`, c.html.includes('<div class="pl-vidby">Made with Kling AI</div>'), c.html);
+    }
+    t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
+  }
+
   /* ---- the 8-count push-up ---------------------------------------------
      Searched by MOVEMENT, not by name. The library had squatthrust, burpee,
      burpeetuck and plankjack — every beat of the drill separately, and the

@@ -235,6 +235,12 @@
      where the eye already goes for the clock, and costs no height at all. */
   .pl-ringmedia{position:absolute;inset:6.5%;border-radius:50%;overflow:hidden;background:var(--card2)}
   .pl-ringmedia>img,.pl-ringmedia>video{width:100%;height:100%;object-fit:cover;display:block}
+  /* Who made a generated clip, under the ring and never over the movement. The
+     maker's terms ask for it to be plain to see, so it is full-strength text. */
+  .pl-vidby{position:absolute;top:100%;left:0;right:0;margin-top:2px;text-align:center;font-size:12px;font-weight:700;line-height:16px;color:var(--ink);pointer-events:none}
+  .pl-vidby:empty{display:none}
+  .pl-ring:has(>.pl-vidby:not(:empty)),.timerring:has(>.pl-vidby:not(:empty)){margin-bottom:21px}
+  .timerring:has(>.pl-vidby:not(:empty)){height:min(330px,88vw,calc(48vh - 21px))}
   /* No scrim. The photograph is the thing being looked at — it is how you
      check your own form mid-set — so it is shown at full clarity and the clock
      is what gives way. */
@@ -687,7 +693,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='558';
+const APP_VERSION='559';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -986,7 +992,7 @@ const EX = {
     steps:['Sit between two dip bars, parallettes, or press hands into the floor beside the hips.','Push down hard and lift the hips clear of the ground, shoulders down away from the ears.','Tuck the knees to start; extend the legs toward straight as you get stronger.','Hold for time with the legs squeezed and toes pointed.'],
     cues:['Push the floor/bars away — shoulders down','Squeeze the quads and point the toes','Chest tall, don\'t collapse forward'],
     mistakes:['Shrugging the shoulders up','Holding the breath','Letting the hips sink back to the floor']},
-  dragonflag:{repSec:4.5,repCap:10,pattern:'core',name:'Bent-Knee Dragon Flag',region:'anterior',unit:'reps',img:'ex-dragonflag.jpg',anchor:null,hardness:0.15,base:6,rest:70,optional:true,equip:['bar'],
+  dragonflag:{repSec:4.5,repCap:10,pattern:'core',name:'Bent-Knee Dragon Flag',region:'anterior',unit:'reps',img:'ex-dragonflag.jpg',vid:'ex-dragonflag.mp4',anchor:null,hardness:0.15,base:6,rest:70,optional:true,equip:['bar'],
     why:'Bruce Lee\'s signature core move and the toughest anti-extension exercise in calisthenics — the whole body becomes one rigid lever against gravity. Bending the knees shortens that lever so you can own the movement before going full straight-leg.',
     steps:['Lie on your back on the mat and reach both arms overhead to grip a fixed anchor (the upright of your pull-up rig) behind your head.','Pull down hard with the lats so your shoulders and upper back stay pressed into the floor — they never leave it.','Brace and lift everything below the shoulder blades, hips pushed up so the body is one straight line from shoulders to knees, knees bent about 90°.','Lower under control without letting the hips sag, stopping before your back touches, then drive back up.'],
     cues:['Shoulders stay glued to the floor','Squeeze the glutes — no sag at the waist','Lower slowly; the negative is the whole exercise'],
@@ -1460,7 +1466,7 @@ const EX = {
     steps:['Stand tall, brace the core.','Jump up and drive both knees toward the chest.','Land soft with bent knees.','Immediately rebound into the next jump for the time.'],
     cues:['Knees to chest at the peak','Land soft and quiet','Stay tall on landing'],
     mistakes:['Stiff landings','Leaning forward to reach the knees']},
-  count8:{name:'8-Count Push-Up',region:'cardio',unit:'time',img:'ex-count8.jpg',anchor:null,hardness:0.65,base:22,rest:40,
+  count8:{name:'8-Count Push-Up',region:'cardio',unit:'time',img:'ex-count8.jpg',vid:'ex-count8.mp4',anchor:null,hardness:0.65,base:22,rest:40,
     why:'The military drill that chains a squat, a plank, a leg spread and a push-up into one count. Full-body conditioning with a real pressing demand, which a burpee only has if you add one.',
     steps:['Stand tall. Count 1 — squat and plant both hands on the floor.','Count 2 — kick both feet back into a strong plank.','Count 3 — jump the feet out wide. Count 4 — jump them back together.','Count 5 — lower into a push-up. Count 6 — press back up.','Count 7 — jump the feet back to your hands. Count 8 — stand tall.'],
     cues:['Brace hard — the hips must not sag','Full push-up, chest to fist height','Count it out loud to hold the rhythm'],
@@ -9039,6 +9045,11 @@ function plNudge(){
   }
 }
 function plSegsHTML(){return PLAYER.items.map((m,idx)=>`<div class="pl-seg ${idx<PLAYER.i?'done':(idx===PLAYER.i?'cur':'')}"></div>`).join('');}
+/* Clips a video service made whose terms ask for its name wherever the clip is
+   shown: file name to maker. Keyed on the FILE, so the player, HIIT, the tests
+   and the warm-up flows all name it from this one line. */
+const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI'};
+function clipByText(src){return typeof src==='string'&&Object.hasOwn(CLIP_BY,src)?'Made with '+CLIP_BY[src]:'';}
 /* The exercise inside the ring: a looping clip where one exists, else the
    still. A video that fails to load falls back to the photo; a photo that
    fails removes itself and leaves the plain disc behind it. */
@@ -9048,7 +9059,7 @@ function plRingMediaHTML(ex){
      frame instead of a blank disc while the clip decodes — and an athlete who
      has asked the phone to cut motion gets the still, not a looping clip. */
   if(ex.vid&&(motionOK()||!ex.img))return `<div class="pl-ringmedia"><video src="${ex.vid}"${ex.img?` poster="${ex.img}"`:''} autoplay loop muted playsinline
-    onerror="(function(v){var i=new Image();i.onerror=function(){i.remove();};i.src='${ex.img||''}';v.replaceWith(i);})(this)"></video></div>`;
+    onerror="(function(v){var b=v.parentNode.nextElementSibling;if(b&&b.className==='pl-vidby')b.remove();var i=new Image();i.onerror=function(){i.remove();};i.src='${ex.img||''}';v.replaceWith(i);})(this)"></video></div>${clipByText(ex.vid)?`<div class="pl-vidby">${clipByText(ex.vid)}</div>`:''}`;
   if(ex.img)return `<div class="pl-ringmedia"><img src="${ex.img}" alt="" onerror="this.remove()"></div>`;
   return '';
 }
@@ -16902,10 +16913,11 @@ function runFlow(items,title,color){
   // that fails to load (not generated yet) falls back to the photo automatically.
   function showFlowMedia(it){
     const im=$('#flowImg'),vd=$('#flowVid');if(!im)return;
+    const by=t=>set('#flowBy',t);by('');
     const showImg=()=>{if(it&&it.img){im.src=it.img;im.style.display='block';}else{im.removeAttribute('src');im.style.display='none';}};
     if(vd&&it&&it.vid){
-      vd.onerror=()=>{vd.removeAttribute('src');vd.style.display='none';showImg();};
-      vd.src=it.vid;vd.style.display='block';im.style.display='none';
+      vd.onerror=()=>{vd.removeAttribute('src');vd.style.display='none';by('');showImg();};
+      by(clipByText(it.vid));vd.src=it.vid;vd.style.display='block';im.style.display='none';
       try{const p=vd.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
     }else{if(vd){try{vd.pause();}catch(e){}vd.style.display='none';}showImg();}
   }
@@ -17022,7 +17034,7 @@ function flowHTML(title,count,color){
       <div class="pl-ringmedia">
         <video id="flowVid" loop muted playsinline preload="auto" onerror="this.style.display='none'" style="display:none"></video>
         <img id="flowImg" alt="" onerror="this.style.display='none'" style="display:none">
-      </div>
+      </div><div class="pl-vidby" id="flowBy"></div>
       <svg viewBox="0 0 220 220">
         <circle cx="110" cy="110" r="100" fill="none" stroke="var(--line)" stroke-width="12"/>
         <circle id="flowRing" cx="110" cy="110" r="100" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/>
