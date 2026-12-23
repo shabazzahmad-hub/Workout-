@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v561';
+const CACHE = 'coreforge-v562';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -158,7 +158,7 @@ const EXTRA = [
   './ex-halfburpee.mp4','./ex-jumpingjack.mp4','./ex-jumpsquat.mp4','./ex-kbhalo.mp4',
   './ex-kbheli.mp4','./ex-kbtgu.mp4','./ex-nordic.mp4','./ex-pistol.mp4',
   './ex-superpushup.mp4','./ex-kbswing.mp4','./ex-sbaglift.mp4','./ex-rushes.mp4',
-  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./wu-march.mp4'
+  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./ex-squatjack.mp4','./ex-sideplankreach.mp4','./ex-sbagshuttle.mp4','./ex-hollowflutter.mp4','./ex-reverselunge.mp4','./ex-kbrow.mp4','./ex-reverseplank.mp4','./ex-bicycle.mp4','./ex-dbfloor.mp4','./ex-hiplift.mp4','./wu-march.mp4'
 ];
 
 /* The union, and still the single source of truth for "what ships offline". */
@@ -206,6 +206,7 @@ const MEDIA_REV = {
   "ex-bearhold.jpg":"14518eaa1cbc",
   "ex-benchdip.jpg":"8b2150273296",
   "ex-bicycle.jpg":"66c7050ebf68",
+  "ex-bicycle.mp4":"5ef5e511f3b9",
   "ex-bike.jpg":"2ec66c3abc27",
   "ex-birddog.jpg":"3880de7117da",
   "ex-birddog.mp4":"a242cdc2b955",
@@ -237,6 +238,7 @@ const MEDIA_REV = {
   "ex-dbcurl.jpg":"8ab9d54b23da",
   "ex-dbdevil.jpg":"5460c9b6b35a",
   "ex-dbfloor.jpg":"40623f07d475",
+  "ex-dbfloor.mp4":"d6ba677a177f",
   "ex-dbgoblet.jpg":"ffcfa8603818",
   "ex-dblunge.jpg":"d12b7e694d34",
   "ex-dbmanmaker.jpg":"d88224ae53e2",
@@ -271,9 +273,11 @@ const MEDIA_REV = {
   "ex-highknees.jpg":"c0e666a1c45f",
   "ex-hindupushup.jpg":"01cea7cf4fd3",
   "ex-hiplift.jpg":"aa1bd91a0cbb",
+  "ex-hiplift.mp4":"293bcde4eaad",
   "ex-hipthrust.jpg":"a31ca11e9d93",
   "ex-hollow.jpg":"54e889fad292",
   "ex-hollowflutter.jpg":"91b58848f735",
+  "ex-hollowflutter.mp4":"b9fbfe34dc9d",
   "ex-hollowrock.jpg":"4027e4c9c92e",
   "ex-hspushup.jpg":"ac9d8fa01762",
   "ex-inchworm.jpg":"dee79aed3012",
@@ -300,6 +304,7 @@ const MEDIA_REV = {
   "ex-kbrdl.jpg":"07d6c57907fb",
   "ex-kbrenegade.jpg":"058d9748edd2",
   "ex-kbrow.jpg":"1a412f41587e",
+  "ex-kbrow.mp4":"6590fc1e99bf",
   "ex-kbsnatch.jpg":"1a594029fd89",
   "ex-kbsuitcase.jpg":"3e127d3378aa",
   "ex-kbswing.jpg":"caedc52b5a1a",
@@ -346,7 +351,9 @@ const MEDIA_REV = {
   "ex-quickpunch.jpg":"c902a0eb6263",
   "ex-revcrunch.jpg":"70ddfab58d80",
   "ex-reverselunge.jpg":"44a1903e7ebc",
+  "ex-reverselunge.mp4":"3f52f409727b",
   "ex-reverseplank.jpg":"79f42c4f6a95",
+  "ex-reverseplank.mp4":"93eb0ff26289",
   "ex-ropeplank.jpg":"ccd50f29a85a",
   "ex-ropeslam.jpg":"7c44e4815344",
   "ex-ropewave.jpg":"40cce9cabb46",
@@ -363,6 +370,7 @@ const MEDIA_REV = {
   "ex-sbaglift.jpg":"337e3a422c9d",
   "ex-sbaglift.mp4":"db59be2dfc6c",
   "ex-sbagshuttle.jpg":"06cff029c28c",
+  "ex-sbagshuttle.mp4":"628dd8969ef8",
   "ex-sbhamcurl.jpg":"4b603d6d6429",
   "ex-sbrollout.jpg":"bb88474ee943",
   "ex-sbstir.jpg":"7f4fb6681f07",
@@ -374,6 +382,7 @@ const MEDIA_REV = {
   "ex-sidedip.jpg":"7dab4956cdfa",
   "ex-sideplank.jpg":"82c3721f87cf",
   "ex-sideplankreach.jpg":"b0d667e08175",
+  "ex-sideplankreach.mp4":"720ab5a3fda0",
   "ex-singlebridge.jpg":"ec31494d6469",
   "ex-singlecalf.jpg":"e406a9465c02",
   "ex-sissysquat.jpg":"838dec073ea3",
@@ -391,6 +400,7 @@ const MEDIA_REV = {
   "ex-sprint.jpg":"7768933614ba",
   "ex-squat.jpg":"e5c6899e0792",
   "ex-squatjack.jpg":"2865920be3c0",
+  "ex-squatjack.mp4":"806c2b731d81",
   "ex-squatthrust.jpg":"00f0d68d2ceb",
   "ex-squatthrust.mp4":"994586bb435a",
   "ex-standingoblique.jpg":"fb4b8b7cf1f2",

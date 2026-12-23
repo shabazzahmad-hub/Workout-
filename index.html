@@ -692,7 +692,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='561';
+const APP_VERSION='562';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -1037,7 +1037,7 @@ const EX = {
     steps:['Start in a forearm plank, body in one straight line.','Brace, then rotate the hips and shoulders to one side, stacking into a side plank.','Reach the free arm straight up toward the ceiling, chest open.','Rotate back through the plank and repeat to the other side. Count each side as a rep.'],
     cues:['Rotate as one rigid block','Hips stay high through the turn','Slow and controlled — no flopping'],
     mistakes:['Hips sagging as you rotate','Rushing and losing the plank line','Only turning the shoulders, not the hips']},
-  bicycle:{name:'Bicycle Crunch',region:'oblique',unit:'time',img:'ex-bicycle.jpg',anchor:'dyn',hardness:1.0,base:40,rest:40,
+  bicycle:{name:'Bicycle Crunch',region:'oblique',unit:'time',img:'ex-bicycle.jpg',vid:'ex-bicycle.mp4',anchor:'dyn',hardness:1.0,base:40,rest:40,
     why:'Repeatedly ranks #1 for rectus abdominis AND oblique activation in EMG studies — a top all-round ab builder. Timed, so you just keep pedalling with good form.',
     steps:['Lie on your back, hands lightly behind your head, shoulders lifted.','Bring one knee toward your chest while extending the other leg.','Rotate to bring the opposite elbow toward the raised knee.','Keep pedalling smoothly, alternating sides, for the whole time.'],
     cues:['Rotate from the torso, not just the elbow','Extend the straight leg fully','Keep shoulders off the floor throughout'],
@@ -1167,7 +1167,7 @@ const EX = {
     steps:['Stand with your back flat against a wall, feet about two steps out.','Slide down until your thighs are parallel to the floor — knees stacked over the ankles at ~90°.','Press the whole back into the wall and brace the abs.','Hold for time, breathing steadily. Keep the weight in the heels.'],
     cues:['Thighs parallel, knees over ankles','Whole back flat on the wall','Weight through the heels, core braced'],
     mistakes:['Knees drifting past the toes','Hips creeping up out of the hold','Holding the breath']},
-  reverselunge:{name:'Reverse Lunge',region:'strength',unit:'reps',img:'ex-reverselunge.jpg',anchor:'squat',hardness:0.6,base:12,rest:45,
+  reverselunge:{name:'Reverse Lunge',region:'strength',unit:'reps',img:'ex-reverselunge.jpg',vid:'ex-reverselunge.mp4',anchor:'squat',hardness:0.6,base:12,rest:45,
     why:'A single-leg builder that torches the legs and glutes while your core fights to keep you balanced. Count each side as a rep.',
     steps:['Stand tall, hands at your chest, core braced.','Step one foot back and lower until both knees are ~90°.','Keep the front knee over the ankle, torso upright.','Drive through the front heel to stand, then switch legs.'],
     cues:['Upright torso, braced core','Front knee over ankle','Control the descent'],
@@ -1223,7 +1223,7 @@ const EX = {
     steps:['From standing, squat and plant your hands on the floor.','Jump your feet back to a plank (add a push-up to make it harder).','Jump the feet back in toward your hands.','Explode up into a jump, reach tall, and land soft. Repeat.'],
     cues:['Brace the core in the plank','Land softly from the jump','Pace it so form holds'],
     mistakes:['Sagging hips in the plank','Sloppy, uncontrolled landings']},
-  squatjack:{name:'Squat Jacks',region:'cardio',unit:'time',img:'ex-squatjack.jpg',anchor:null,hardness:1.2,base:30,rest:25,
+  squatjack:{name:'Squat Jacks',region:'cardio',unit:'time',img:'ex-squatjack.jpg',vid:'ex-squatjack.mp4',anchor:null,hardness:1.2,base:30,rest:25,
     why:'A jumping jack done as a squat — explosive lower-body cardio that torches calories, builds the legs and glutes, and keeps the core braced through every landing.',
     steps:['Stand tall with feet together, hands ready at your chest.','Jump both feet out wide and drop straight into a squat — hips back, chest up.','Push through the floor and jump the feet back together to stand tall.','Keep a steady, athletic rhythm with soft landings.'],
     cues:['Sit the hips back — chest tall','Land soft through the whole foot','Brace the core on every landing'],
@@ -1567,7 +1567,7 @@ const EX = {
     why:"A squat-to-press in one — the kettlebell's version of the classic total-body power and conditioning builder.",
     steps:['Hold the bell(s) at the shoulders, drop into a front squat.','Drive up explosively and press overhead in one motion.','Lower to the shoulders and flow into the next rep.'],
     cues:['Use the leg drive','Full lockout overhead','Brace the core throughout'],mistakes:['Pressing before standing','Arching the back']},
-  kbrow:{name:'Kettlebell Bent-Over Row',region:'back',unit:'reps',img:'ex-kbrow.jpg',anchor:null,hardness:1,base:10,rest:55,equip:['kettlebell'],pattern:'pull',
+  kbrow:{name:'Kettlebell Bent-Over Row',region:'back',unit:'reps',img:'ex-kbrow.jpg',vid:'ex-kbrow.mp4',anchor:null,hardness:1,base:10,rest:55,equip:['kettlebell'],pattern:'pull',
     why:'Horizontal pulling for a thick, strong back — balances all the pressing and pull-ups.',
     side:'switch',
     steps:['Hinge to ~45°, flat back, bell hanging from one hand.','Row to the hip, squeezing the shoulder blade.','Lower with a full stretch.','Do half the reps on that side, then SWITCH HANDS and finish the set.'],
@@ -1634,7 +1634,7 @@ const EX = {
     why:'A vertical press that builds strong, capped shoulders and a braced trunk.',
     steps:['Stand tall, a dumbbell at each shoulder, palms forward.','Brace the core and press both bells overhead to lockout.','Lower under control to the shoulders.'],
     cues:['Ribs down, glutes tight','Full lockout overhead','Press in a straight line'],mistakes:['Arching the low back','Pressing forward, not up']},
-  dbfloor:{name:'Dumbbell Floor Press',region:'chest',unit:'reps',img:'ex-dbfloor.jpg',anchor:null,hardness:1,base:12,rest:55,equip:['dumbbell'],pattern:'pushh',
+  dbfloor:{name:'Dumbbell Floor Press',region:'chest',unit:'reps',img:'ex-dbfloor.jpg',vid:'ex-dbfloor.mp4',anchor:null,hardness:1,base:12,rest:55,equip:['dumbbell'],pattern:'pushh',
     why:'A shoulder-friendly horizontal press for the chest and triceps — no bench needed.',
     steps:['Lie on your back, knees bent, a dumbbell in each hand at the chest.','Press both bells up to straight arms.','Lower until the upper arms just touch the floor, then press again.'],
     cues:['Elbows ~45°','Press the bells together at the top','Controlled touch on the floor'],mistakes:['Flaring the elbows','Bouncing off the floor']},
@@ -1772,7 +1772,7 @@ const EX = {
   sbaglift:{name:'Sandbag Lift',region:'strength',unit:'reps',img:'ex-sbaglift.jpg',vid:'ex-sbaglift.mp4',anchor:null,hardness:1,repCap:30,base:14,rest:60,equip:['sandbag'],pattern:'hinge',
     why:'The first FORCE task: 30 lifts of a 20 kg bag above 1.0 m, alternating sides. It is a floor-to-shelf lift repeated to the point it becomes a conditioning event, which is exactly how it feels on the day.',
     steps:['Set two marks about 1.25 m apart and pick a shelf or rail at 1.0 m.','Squat to the bag, grip it high on the body, keep your back flat.','Drive with the legs and place the bag on the shelf — place it, do not throw it.','Take it down, step across, and repeat to the other side.','Count each placement as a rep. Breathe out on every lift.'],cues:['Bag high on the chest, not hanging off your fingers','Drive with the legs, the arms only guide it','Place it on the shelf, never throw it'],mistakes:['Rounding the back to reach the bag faster','Bending the arms to lift instead of the legs','Going out too fast and stalling at rep 20']},
-  sbagshuttle:{name:'Loaded Shuttle',region:'cardio',unit:'time',img:'ex-sbagshuttle.jpg',anchor:null,hardness:1,base:110,rest:75,equip:['sandbag'],pattern:'core',
+  sbagshuttle:{name:'Loaded Shuttle',region:'cardio',unit:'time',img:'ex-sbagshuttle.jpg',vid:'ex-sbagshuttle.mp4',anchor:null,hardness:1,base:110,rest:75,equip:['sandbag'],pattern:'core',
     why:'The second FORCE task: 20 m shuttles, alternating one loaded with the 20 kg bag and one free. The turns are what cost you — the bag has to stop and start with you every time.',
     steps:['Mark two lines 20 m apart with a clear turning area at each end.','Carry the bag high on the chest, elbows in, and WALK the 20 m — the loaded shuttle is walked, not run.','Set the bag down at the line, turn, and cover the next 20 m free at a light jog.','Pick it up again at the far end and keep alternating — ten shuttles in all.','Do not drop the bag from height — place it, or you will be doing it with a sore back.'],cues:['Bag hugged high, elbows tucked in','Short steps into the turn, then drive out','Same pace loaded and free'],mistakes:['Letting the bag slide to the waist','Wide, slow turns that cost seconds','Sprinting the free lap and dying on the loaded one']},
   rushes:{name:'20 m Rushes',region:'cardio',unit:'time',img:'ex-rushes.jpg',vid:'ex-rushes.mp4',anchor:null,hardness:1,base:45,rest:75,
@@ -1818,7 +1818,7 @@ const EX = {
     why:'Supported on the dip bars, raising the knees hammers the lower abs and hip flexors.',
     steps:['Support yourself on the dip bars, arms locked.','Raise both knees toward the chest.','Lower slowly without swinging.'],
     cues:['No swinging','Curl the pelvis up','Slow on the way down'],mistakes:['Kipping with momentum','Half raises']},
-  reverseplank:{name:'Reverse Plank',region:'stability',unit:'time',img:'ex-reverseplank.jpg',anchor:null,hardness:0.4,base:25,rest:35,
+  reverseplank:{name:'Reverse Plank',region:'stability',unit:'time',img:'ex-reverseplank.jpg',vid:'ex-reverseplank.mp4',anchor:null,hardness:0.4,base:25,rest:35,
     why:'Flips the plank to hammer the posterior chain — glutes, hamstrings and lower back — while the core resists sagging. Balances all the front-side ab work for a strong, injury-proof midsection.',
     steps:['Sit with legs straight, hands planted behind you under the shoulders, fingers toward your feet.','Press through the hands and heels and lift the hips.','Form a straight line from heels to shoulders, chest open to the ceiling.','Hold, breathing steadily; lower with control.'],
     cues:['Squeeze the glutes','Chest tall, hips high','Neck long and neutral'],mistakes:['Hips sagging','Shrugging into the shoulders']},
@@ -1925,7 +1925,7 @@ const EX = {
     steps:['Start on hands and knees, hands under shoulders, knees under hips.','Tuck the ribs down and round the mid-back slightly.','Lift the knees one inch off the floor and hold.','Breathe steadily and keep everything still.'],
     cues:['Knees hover just one inch','Ribs pulled down','Back flat like a tabletop'],
     mistakes:['Lifting the knees too high','Letting the low back arch']},
-  hollowflutter:{name:'Hollow Body Flutter',region:'anterior',unit:'time',img:'ex-hollowflutter.jpg',anchor:'hollow',hardness:0.9,base:25,rest:50,
+  hollowflutter:{name:'Hollow Body Flutter',region:'anterior',unit:'time',img:'ex-hollowflutter.jpg',vid:'ex-hollowflutter.mp4',anchor:'hollow',hardness:0.9,base:25,rest:50,
     why:'Adds a constant leg drive to the hollow hold, so the lower abs never get a moment of rest — brutal and highly effective.',
     steps:['Lie back and press the lower back flat into the floor.','Lift the shoulders and both legs a few inches up.','Flutter the legs up and down in small, fast scissors.','Keep the low back pinned for the whole set.'],
     cues:['Lower back never lifts','Small, quick flutters','Legs stay long'],
@@ -1935,12 +1935,12 @@ const EX = {
     steps:['Sit on the floor and lean the torso back.','Lift both legs up so the body forms a V.','Reach the arms forward alongside the legs.','Hold, keeping the chest tall and the back straight.'],
     cues:['Chest up, back straight not rounded','Squeeze the legs together','Balance just behind the sit bones'],
     mistakes:['Rounding the spine into a C','Dropping the legs as you tire']},
-  hiplift:{name:'Straight-Leg Hip Lift',region:'lower',unit:'reps',img:'ex-hiplift.jpg',anchor:'lower',repCap:20,hardness:0.8,base:12,rest:50,
+  hiplift:{name:'Straight-Leg Hip Lift',region:'lower',unit:'reps',img:'ex-hiplift.jpg',vid:'ex-hiplift.mp4',anchor:'lower',repCap:20,hardness:0.8,base:12,rest:50,
     why:'Lifting the hips straight up off the floor isolates the lower abs with almost no hip-flexor help — exactly where most people are weakest.',
     steps:['Lie on your back with the legs pointed straight at the ceiling.','Place the arms flat by your sides for support.','Press the feet upward to lift the hips a few inches off the floor.','Lower with control — do not let the legs swing.'],
     cues:['Push the feet to the ceiling, not forward','Small controlled lift','No swinging or momentum'],
     mistakes:['Rocking the legs to generate the lift','Letting the legs drift over the face']},
-  sideplankreach:{name:'Side Plank Reach-Through',region:'oblique',unit:'reps',img:'ex-sideplankreach.jpg',hardness:0.85,base:12,rest:50,
+  sideplankreach:{name:'Side Plank Reach-Through',region:'oblique',unit:'reps',img:'ex-sideplankreach.jpg',vid:'ex-sideplankreach.mp4',hardness:0.85,base:12,rest:50,
     why:'Adds rotation to the side plank so the obliques work through their full range — the movement that builds the obliques.',
     steps:['Set up in a side plank on the forearm, hips high.','Reach the top arm up toward the ceiling.','Rotate the torso and thread that arm under your body.','Return to the top and repeat. Count each side as a rep.'],
     cues:['Hips stay high through the rotation','Move from the ribs, not the arm','Slow and controlled'],
@@ -9047,7 +9047,7 @@ function plSegsHTML(){return PLAYER.items.map((m,idx)=>`<div class="pl-seg ${idx
 /* Clips a video service made whose terms ask for its name wherever the clip is
    shown: file name to maker. Keyed on the FILE, so the player, HIIT, the tests
    and the warm-up flows all name it from this one line. */
-const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI'};
+const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI','ex-squatjack.mp4':'Kling AI','ex-sideplankreach.mp4':'Kling AI','ex-sbagshuttle.mp4':'Kling AI','ex-hollowflutter.mp4':'Kling AI','ex-reverselunge.mp4':'Kling AI','ex-kbrow.mp4':'Kling AI','ex-reverseplank.mp4':'Kling AI','ex-bicycle.mp4':'Kling AI','ex-dbfloor.mp4':'Kling AI','ex-hiplift.mp4':'Kling AI'};
 function clipByText(src){return typeof src==='string'&&Object.hasOwn(CLIP_BY,src)?'Made with '+CLIP_BY[src]:'';}
 /* The exercise inside the ring: a looping clip where one exists, else the
    still. A video that fails to load falls back to the photo; a photo that
