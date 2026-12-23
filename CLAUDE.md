@@ -24772,3 +24772,19 @@ what those four paint, value by value.
 - `undoErase()` called `applyTheme()` with no name, which painted Mint until the
   next launch. It passes the restored theme now.
 - The share cards drawn on a canvas keep the Mint brand in every scheme.
+
+## Two checks that failed on a slow runner, not on a change (v558)
+
+The privacy round passed on its pull request and failed on `main` with the same
+files. Neither failure was the change:
+
+- Suite 15's offline block waited for a second `voiceCmdSync()` it never causes.
+  The call it counted was a timer left by an earlier block. It now waits longer
+  than `VOICE_RESTART_MS` instead, and stops the get-ready countdown that moved the
+  player off its rest after five seconds.
+- Suite 31 measured the peak of a mix made with `Math.random()` noise, so the
+  number moved between runs around its own limit (High Ground: 0.94 to 1.09 over
+  five noises, two samples over full scale at worst). The noise is fixed in the test.
+
+A check that depends on what an earlier block left behind, or on a random number,
+passes until the day it stops a release.
