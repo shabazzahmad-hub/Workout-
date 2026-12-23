@@ -3626,8 +3626,8 @@ export default async function run() {
         o.vpSlider.NaN = el ? [+el.value, +el.min, +el.max,
                                (voicePitchPref() !== null ? voicePitchPref() : localPitchFor(null))] : null; }
       [78, 60, 110, 999, 10, 'x'].forEach(v => {
-        STATE.settings.beatTempo = v; normalizeState();
-        o.btBoot[String(v)] = STATE.settings.beatTempo;
+        STATE.settings.trackTempo = { iron: v }; normalizeState();   // v556: one tempo per track
+        o.btBoot[String(v)] = (STATE.settings.trackTempo || {}).iron;
       });
       /* ABSENT STAYS ABSENT. voicePitch present means "the athlete moved the
          slider", so a default here kills the tone buttons — the trap this very
@@ -3648,7 +3648,7 @@ export default async function run() {
          still set it. */
       setVoiceTone('deep'); o.afterTone = ('voicePitch' in STATE.settings);
       setCoachPitch(1.3); o.afterSlider = STATE.settings.voicePitch;
-      setBeatTempo(92); o.afterTempo = STATE.settings.beatTempo;
+      setBeatTempo(92); o.afterTempo = STATE.settings.trackTempo[beatTrackPref()];
 
       STATE.settings.beatVol = 100; o.bvRead = beatVolPref();
       STATE.settings.voiceRate = 99; o.vrRead = voiceRatePref(0.98);

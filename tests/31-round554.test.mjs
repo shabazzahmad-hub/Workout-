@@ -1,4 +1,5 @@
-/* Suite 31 — v554: two more music tracks, Iron Drums and High Ground.
+/* Suite 31 — the workout music: Steel March (v556, the default), Iron Drums
+   and High Ground (v554).
 
      A  the tracks themselves, in Node: every voice they schedule is playable,
         every bar has drums, and a phone is never asked for too many at once
@@ -15,7 +16,8 @@ import * as acorn from 'acorn';
 import { serve, launch, suite, seedAthlete, ROOT } from './lib/harness.mjs';
 
 const TRACK_CODE = ['_kitBuf', 'kitMake', 'kTone', 'kNoise', 'kHz', 'kWarDrum', 'kFieldSnare', 'kRoll', 'kBrass',
-  'IRON', 'ironStart', 'ironStep', 'HIGH', 'highStart', 'highStep', 'BEAT_TRACKS'];
+  'IRON', 'ironStart', 'ironStep', 'HIGH', 'highStart', 'highStep',
+  'kAmp', 'kPower', 'kAnvil', 'kBoot', 'STEEL', 'steelStart', 'steelStep', 'BEAT_TRACKS'];
 function pick(src, names) {
   const ast = acorn.parse(src, { ecmaVersion: 'latest' });
   const want = new Set(names), out = [];
@@ -28,7 +30,7 @@ function pick(src, names) {
 }
 
 export default async function run() {
-  const t = suite('v554 music tracks');
+  const t = suite('workout music');
   const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const JS = SRC.slice(SRC.indexOf('<script>') + 8, SRC.lastIndexOf('</script>'));
 
@@ -46,15 +48,15 @@ export default async function run() {
     const node = extra => Object.assign({ connect() {}, disconnect() {} }, extra);
     const src = extra => { const n = node(Object.assign({ start(at) { n.t0 = num(at, 'start'); }, stop(at) { num(at, 'stop'); if (!(at > n.t0)) bad.push('stops before it starts'); voices.push([n.t0, at]); } }, extra)); return n; };
     const ac = { sampleRate: 8000, currentTime: 0,
-      createGain: () => node({ gain: param('gain') }), createConvolver: () => node({}),
+      createGain: () => node({ gain: param('gain') }), createConvolver: () => node({}), createWaveShaper: () => node({}),
       createBiquadFilter: () => node({ frequency: param('filter', true), Q: param('Q') }),
       createOscillator: () => src({ frequency: param('pitch', true), detune: param('detune') }),
       createBufferSource: () => src({}),
       createBuffer: (c, n) => { const d = Array.from({ length: c }, () => new Float32Array(n)); return { getChannelData: i => d[i] }; } };
     const ctx = vm.createContext({ Math, Float32Array, Object });
     vm.runInContext(pick(JS, TRACK_CODE) + '\nthis.T=BEAT_TRACKS;this.K=kitMake;', ctx);
-    t.eq('three tracks, the classic beat first', ctx.T.map(x => x.id), ['lofi', 'iron', 'high']);
-    for (const tk of ctx.T.filter(x => x.step)) {
+    t.eq('three tracks, Steel March first', ctx.T.map(x => x.id), ['steel', 'iron', 'high']);
+    for (const tk of ctx.T) {
       /* The fastest tempo is the most crowded, so that is the one counted. */
       const sd = 60 / 110 / 4; voices.length = 0; bad.length = 0;
       const K = ctx.K(ac, node({})); tk.start(K);
@@ -75,7 +77,7 @@ export default async function run() {
   await seedAthlete(page);
 
   /* ===================== B. what they sound like, measured ===================== */
-  for (const id of ['iron', 'high']) {
+  for (const id of ['steel', 'iron', 'high']) {
     const r = await page.evaluate(async id => {
       const tk = beatTrack(id), sd = 60 / tk.tempo / 4, bar = sd * 16, SR = 44100, keep = _kitBuf;
       const loop = bar * 16, ac = new OfflineAudioContext(2, Math.ceil((loop + bar * 2) * SR), SR);
@@ -99,8 +101,15 @@ export default async function run() {
   {
     const r = await page.evaluate(async () => {
       const o = {}, V = () => document.querySelector('#v-guide'), S = STATE.settings;
-      S.beat = true; delete S.beatTrack; delete S.trackTempo; S.beatTempo = 78;
-      normalizeState(); o.absent = !('beatTrack' in S) && !('trackTempo' in S);
+      S.beat = true; delete S.beatTrack; delete S.trackTempo;
+      /* A phone that trained to the old lo-fi beat, at a speed of its own. The
+         beat is gone, its speed must not slow the track that replaced it, and
+         the athlete must not be told their data was damaged. */
+      S.beatTempo = 70; delete STATE._dataRepaired; normalizeState(); S.beatTempo = 70;
+      const was = JSON.stringify(STATE); normalizeState(); o.moved = [beatTrackPref(), beatTempoPref(), 'beatTempo' in S];
+      o.falseAlarm = _normTouchedExisting(JSON.parse(was), STATE, true);
+      const real = JSON.parse(was); real.settings.gone = 1; o.realAlarm = _normTouchedExisting(real, STATE, true);
+      o.absent = !('beatTrack' in S) && !('trackTempo' in S);
       go('guide'); render(); clearTimeout(loadCoachVoices._t);
       const chips = () => [...V().querySelectorAll('[data-beat-track]')];
       /* The three choices are one named group and every one says whether it is
@@ -112,7 +121,7 @@ export default async function run() {
       o.first = onNow(); o.label = document.querySelector('#beatTempoLbl').textContent;
       const rows = chips().map(c => c.getBoundingClientRect()); o.fits = rows.every(b => b.width > 120 && b.height >= 30) && document.documentElement.scrollWidth <= innerWidth;
       chips()[1].click(); o.iron = onNow(); o.ironStored = STATE.settings.beatTrack; o.ironLabel = document.querySelector('#beatTempoLbl').textContent;
-      setBeatTempo(92); o.ironTempo = beatTempoPref(); o.classicTempo = STATE.settings.beatTempo;
+      setBeatTempo(92); o.ironTempo = beatTempoPref(); o.steelTempo = beatTempoPref('steel');
       chips()[2].click(); o.high = onNow(); o.highTempo = beatTempoPref(); o.highLabel = document.querySelector('#beatTempoLbl').textContent;
       o.tempoName = /High Ground tempo/.test(V().textContent);
       normalizeState(); o.kept = [STATE.settings.beatTrack, STATE.settings.trackTempo.iron];
@@ -124,22 +133,26 @@ export default async function run() {
       normalizeState(); o.junk = ['beatTrack' in STATE.settings, JSON.stringify(STATE.settings.trackTempo)];
       STATE.settings.trackTempo = [1]; normalizeState(); o.junkArr = 'trackTempo' in STATE.settings;
       setBeatTrack('polka'); o.refused = 'beatTrack' in STATE.settings;
-      setBeatTrack('iron'); setBeatTrack('lofi'); o.backToClassic = 'beatTrack' in STATE.settings;
+      setBeatTrack('iron'); setBeatTrack('steel'); o.backToFirst = 'beatTrack' in STATE.settings;
+      setBeatTrack('lofi'); o.noLofi = beatTrackPref();
       return o;
     });
-    t.ok('an athlete who never chose stays on the classic beat, with nothing stored', r.absent && r.first.join() === 'lofi' && r.label === '78 BPM', r);
-    t.eq('Settings offers all three, each with a preview', [r.shown.join(', '), r.previews], ['Classic, Iron Drums, High Ground', 3]);
+    t.eq('an athlete on the old beat moves to Steel March, at the speed it was written for', r.moved, ['steel', 96, false]);
+    t.eq('and is not told their data was repaired', r.falseAlarm, false);
+    t.eq('guard: a real loss still is reported', r.realAlarm, true);
+    t.ok('an athlete who never chose has nothing stored', r.absent && r.first.join() === 'steel' && r.label === '96 BPM', r);
+    t.eq('Settings offers all three, each with a preview', [r.shown.join(', '), r.previews], ['Steel March, Iron Drums, High Ground', 3]);
     t.eq('the three are one named group, each saying whether it is on', r.group, [3, 0]);
     t.ok('and the rows fit a phone', r.fits, r);
     t.ok('tapping a track chooses it, alone', r.iron.join() === 'iron' && r.ironStored === 'iron' && r.high.join() === 'high', r);
     t.eq('each opens at the speed it was written for', [r.ironLabel, r.highLabel], ['80 BPM', '104 BPM']);
-    t.ok('the tempo belongs to the track it was moved on', r.ironTempo === 92 && r.classicTempo === 78 && r.highTempo === 104 && r.tempoName, r);
+    t.ok('the tempo belongs to the track it was moved on', r.ironTempo === 92 && r.steelTempo === 96 && r.highTempo === 104 && r.tempoName, r);
     t.eq('the choice survives a boot', r.kept, ['high', 92]);
     t.eq('and the Day 1 restart', r.afterRestart, ['high', 92]);
     t.eq('and is written into a backup', r.inBackup, ['high', 92]);
-    t.eq('an unknown track or tempo reads as the defaults', r.junkRead, ['lofi', 80]);
+    t.eq('an unknown track or tempo reads as the defaults', r.junkRead, ['steel', 80]);
     t.eq('and the boot repair drops or clamps it', [...r.junk, r.junkArr], [false, '{"iron":110}', false]);
-    t.ok('an unknown track cannot be chosen, and going back to Classic stores nothing', !r.refused && !r.backToClassic, r);
+    t.ok('an unknown track cannot be chosen, the old beat included, and going back to the first stores nothing', !r.refused && !r.backToFirst && r.noLofi === 'steel', r);
   }
 
   /* ===================== D. playing ===================== */
@@ -165,16 +178,16 @@ export default async function run() {
       fresh();
       /* The preview ends by itself, on the clock it was given. */
       const real = window.setTimeout; let fire = null; window.setTimeout = (f, ms) => { if (ms === BEAT_PREVIEW_MS) { fire = f; return 0; } return real(f, ms); };
-      beatPreview('lofi'); window.setTimeout = real; o.lofiPrev = BEAT.track; fire(); o.ended = BEAT === null;
+      beatPreview('steel'); window.setTimeout = real; o.steelPrev = BEAT.track; fire(); o.ended = BEAT === null;
       beatStart(); fire(); o.lateTimer = !!(BEAT && BEAT.on); fresh();
-      /* A phone that cannot build the mixer still gets music. */
+      /* A phone with no hall effect plays the track dry, not nothing. */
       const conv = BaseAudioContext.prototype.createConvolver; BaseAudioContext.prototype.createConvolver = () => { throw new Error('no'); };
       beatStart(); BaseAudioContext.prototype.createConvolver = conv; o.fallback = BEAT && BEAT.track; fresh();
       /* A stalled timer owes a second of steps: it must not fire them at once. */
       beatStart(); let played = 0; const tk = beatTrack('high'), st = tk.step; await wait(200); fresh();
       tk.step = (...a) => { played++; return st(...a); }; beatStart(); BEAT.next -= 5; await wait(120); tk.step = st; o.burst = played; o.caught = BEAT.next > BEAT.ac.currentTime - 0.05; fresh();
       STATE.settings.beat = false; beatPreview('iron'); beatStart(); o.off = BEAT; STATE.settings.beat = true;
-      setBeatTrack('lofi'); setBeatVol(0.55); return o;
+      setBeatTrack('steel'); setBeatVol(0.55); return o;
     });
     t.ok('a session plays the chosen track', r.plays === 'iron' && r.live === null && r.moves, r);
     t.eq('a preview cannot interrupt it', r.sessionKept, 'iron', r);
@@ -187,9 +200,9 @@ export default async function run() {
     t.eq('a tempo change is heard in the preview, still as a preview', r.prevTempo, ['high', 110], r);
     t.eq('a second tap stops it', r.prevOff, [true, '▶ Preview'], r);
     t.eq('a session that starts during a preview gets its own track', [...r.takeover, r.timer], ['high', null, null], r);
-    t.ok('the preview ends by itself', r.lofiPrev === 'lofi' && r.ended, r);
+    t.ok('the preview ends by itself', r.steelPrev === 'steel' && r.ended, r);
     t.ok('and a late timer cannot stop a session', r.lateTimer, r);
-    t.eq('with no mixer the classic beat plays instead of silence', r.fallback, 'lofi', r);
+    t.eq('without the hall effect the chosen track still plays', r.fallback, 'high', r);
     t.ok('a stalled phone does not fire the missed notes together', r.caught && r.burst > 0 && r.burst <= 5, r);
     t.eq('music switched off means off, preview included', r.off, null, r);
   }

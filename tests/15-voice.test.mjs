@@ -317,43 +317,43 @@ export default async function run() {
   {
     const r = await page.evaluate(async () => {
       STATE.settings.beat = true;
-      setBeatTempo(78);
+      delete STATE.settings.beatTrack; setBeatTempo(96);
       go('guide'); render();
       await new Promise(z => setTimeout(z, 150));
       const chips = () => [...document.querySelectorAll('#v-guide button.chip')]
-        .filter(b => /Chill 70|Classic 78|Hype 92/.test(b.textContent));
+        .filter(b => /Slower 86|As written 96|Faster 106/.test(b.textContent));
       const state = () => chips().map(b => [b.textContent.trim(), b.classList.contains('on')]);
       const bpmLabel = () => {
         const e = document.querySelector('#beatTempoLbl');
         return e ? e.textContent.trim() : null;
       };
-      const out = { at78: state(), label78: bpmLabel() };
+      const out = { at96: state(), label96: bpmLabel() };
       /* Tap the chip the way a thumb does, and read the UI back — the bug was
          that the tempo DID change while every visible control kept showing the
          old value, so a check on STATE alone would have passed. */
-      const hype = chips().find(b => /Hype 92/.test(b.textContent));
+      const fast = chips().find(b => /Faster 106/.test(b.textContent));
       /* Read back SYNCHRONOUSLY. loadCoachVoices() parks a deferred renderGuide()
          600ms after voiceschanged, and waiting even 200ms here let that unrelated
          repaint land and paint the correct state — the check passed with the
          re-render deleted from setBeatTempo. The tap must repaint on its own. */
       clearTimeout(loadCoachVoices._t);
-      hype.click();
-      out.at92 = state();
-      out.label92 = bpmLabel();
+      fast.click();
+      out.at106 = state();
+      out.label106 = bpmLabel();
       out.stored = beatTempoPref();
       const slider = [...document.querySelectorAll('#v-guide input[type=range]')]
         .find(i => (i.getAttribute('onchange') || '').includes('setBeatTempo'));
       out.sliderValue = slider ? +slider.value : null;
-      setBeatTempo(78);
+      delete STATE.settings.trackTempo;
       return out;
     });
     const on = arr => arr.filter(([, sel]) => sel).map(([n]) => n);
-    t.eq('exactly one preset reads as selected at 78', on(r.at78), ['🎧 Classic 78']);
-    t.eq('the label agrees', r.label78, '78 BPM');
-    t.eq('tapping Hype moves the selection', on(r.at92), ['🔥 Hype 92']);
-    t.eq('and the label follows', r.label92, '92 BPM');
-    t.eq('and the slider follows', r.sliderValue, 92);
-    t.eq('and it is actually stored', r.stored, 92);
+    t.eq('exactly one preset reads as selected at 96', on(r.at96), ['As written 96']);
+    t.eq('the label agrees', r.label96, '96 BPM');
+    t.eq('tapping Faster moves the selection', on(r.at106), ['Faster 106']);
+    t.eq('and the label follows', r.label106, '106 BPM');
+    t.eq('and the slider follows', r.sliderValue, 106);
+    t.eq('and it is actually stored', r.stored, 106);
   }
 
   /* ---- the neural path must never hang the coach into silence (v256) ------
