@@ -504,6 +504,81 @@ export default async function run() {
     t.ok('both themes define it', r.defs >= 2, r);
   }
 
+  /* ---- a clip whose maker has to be named says so, wherever it plays ------
+     The maker's terms ask for the name to be plain to see whenever the clip is
+     shown, and the round window cuts the maker's own mark off the picture. So
+     the line has to be there on every surface with a clip, readable, clear of
+     the picture and the words under it, and gone when the photo is showing.
+     A tiny WebM stands in: this browser cannot decode H.264, and an .mp4 would
+     fall back to the photo before anything was measured. */
+  {
+    const CLIP = 'data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAH4EU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggHi7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYhTTqPX997+9ZyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhB3NZQDgibCBILqBIJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYhTTqPX997+9WfIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnW+54EAo6KBAACAMAIAnQEqIAAgAABHCIWFiIWEiAICAAeRKNlg/mgAo5WBAfQAsQEAARAQABgAGFgv9AAIcAAcU7trkbuPs4EAt4r3gQHxggGf8IED';
+    const measure = `window.__by = (root) => {
+      const by = [...document.querySelectorAll(root + ' .pl-vidby')].find(e => e.textContent);
+      if (!by) return null;
+      const b = by.getBoundingClientRect(), ring = by.parentElement.getBoundingClientRect();
+      const next = by.parentElement.nextElementSibling, n = next && next.getBoundingClientRect();
+      const box = document.querySelector(root), vid = by.parentElement.querySelector('video');
+      return { text: by.textContent, size: parseFloat(getComputedStyle(by).fontSize), color: getComputedStyle(by).color,
+        ink: getComputedStyle(document.body).color, playing: !!vid && getComputedStyle(vid).display !== 'none',
+        underRing: b.top >= ring.bottom - 1, overNext: n ? Math.round(b.bottom - n.top) : 0,
+        onScreen: b.top >= 0 && b.bottom <= innerHeight && b.width > 0, overflow: box.scrollHeight - box.clientHeight };
+    }`;
+    await page.evaluate(measure);
+    const none = await page.evaluate(() => ({ map: Object.keys(CLIP_BY),
+      bad: Object.keys(CLIP_BY).filter(f => !Object.values(EX).some(e => e.vid === f) && ![...WARMUP_FLOW, ...COOLDOWN_FLOW].some(i => i.vid === f)),
+      quiet: Object.keys(EX).filter(k => EX[k].vid && !Object.hasOwn(CLIP_BY, EX[k].vid)).every(k => !/pl-vidby/.test(plRingMediaHTML(EX[k]))) }));
+    t.ok('every clip that names a maker is a clip the app plays', !none.bad.length, none);
+    t.ok('FLOOR: a clip with no maker to name says nothing', none.quiet, none);
+
+    await page.evaluate(clip => {
+      window.__keep = { count8: EX.count8.vid };
+      CLIP_BY[clip] = 'Kling AI'; EX.count8.vid = clip;
+    }, CLIP);
+    const check = (where, r) => {
+      t.ok(`[${where}] the clip names its maker`, !!r && r.text === 'Made with Kling AI' && r.playing, r);
+      t.ok(`[${where}] in full-strength text of at least 12px`, !!r && r.size >= 12 && r.color === r.ink, r);
+      t.ok(`[${where}] under the ring, on screen and clear of the next line`, !!r && r.underRing && r.onScreen && r.overNext <= 0, r);
+      t.ok(`[${where}] and the screen still fits`, !!r && r.overflow <= 0, r);
+    };
+    for (const vp of [{ width: 375, height: 667 }, PHONE]) {
+      await page.setViewportSize(vp);
+      const at = `@ ${vp.width}x${vp.height}`;
+      await workOn('count8');
+      check('player ' + at, await page.evaluate(() => __by('#plBody')));
+      if (vp === PHONE) console.log('SHOT ' + (await page.screenshot({ type: 'jpeg', quality: 45 })).toString('base64'));
+      await page.evaluate(async () => { playerQuit(); await new Promise(z => setTimeout(z, 250)); });
+      check('warm-up ' + at, await page.evaluate(async clip => {
+        runFlow([{ n: 'Test', secs: 40, pos: 'stand', cue: 'Drive the knees up and pump the arms.', img: 'wu-march.jpg', vid: clip }], 'Warm-up', 'var(--fire)');
+        await new Promise(z => setTimeout(z, 400));
+        const r = __by('#sheet'); flowStop(false); return r;
+      }, CLIP));
+      check('HIIT ' + at, await page.evaluate(async () => {
+        await new Promise(z => setTimeout(z, 250));
+        startCardioMakeupSession('count8', Object.keys(HIIT_FORMATS)[0]);
+        await new Promise(z => setTimeout(z, 600));
+        const r = __by('#ivBody'); hiitQuit(); await new Promise(z => setTimeout(z, 250)); return r;
+      }));
+    }
+    /* The photograph is not the maker's work, so it must not carry the name. */
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await page.evaluate(() => plRingMediaHTML(EX.count8));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    t.ok('the photo shown under reduced motion carries no maker', /<img/.test(still) && !/pl-vidby/.test(still), still.slice(0, 200));
+    const broke = await page.evaluate(async () => {
+      CLIP_BY['no-such-clip.mp4'] = 'Kling AI';
+      const host = document.createElement('div'); document.body.appendChild(host);
+      host.innerHTML = '<div class="pl-ring">' + plRingMediaHTML({ vid: 'no-such-clip.mp4', img: 'ex-count8.jpg' }) + '</div>';
+      const before = !!host.querySelector('.pl-vidby');
+      for (let i = 0; i < 40 && host.querySelector('video'); i++) await new Promise(z => setTimeout(z, 100));
+      const o = { before, video: !!host.querySelector('video'), img: !!host.querySelector('img'), after: !!host.querySelector('.pl-vidby') };
+      host.remove(); return o;
+    });
+    t.ok('and a clip that fails to load takes its line away with it', broke.before && !broke.video && broke.img && !broke.after, broke);
+    await page.evaluate(() => { Object.keys(CLIP_BY).filter(k => /^data:|^no-such/.test(k)).forEach(k => delete CLIP_BY[k]);
+      EX.count8.vid = __keep.count8; });
+  }
+
   srv.close();
   const failed = t.finish(errors);
   await browser.close();
