@@ -24713,3 +24713,17 @@ and approved it before it went in. Suite 31 covers all of this.
 - Suite 31 renders each track at 100% volume in a real browser and fails if it
   clips, goes silent or jumps at the loop. It cannot judge how one SOUNDS: any
   change to the notes or the levels goes back to the athlete as a sample first.
+
+## A sheet's height limit is zoomed with its text (v555)
+
+`#sheet` carries `zoom:var(--cf-ts)`, so every length inside its own rule is
+multiplied too: `max-height:92vh` was 106% of the screen at Large and 120% at
+Larger. The sheet sits on the bottom edge, so the surplus went off the TOP, with
+the title and the first lines in it, and scrolling the sheet could not bring them
+back. The limit is now `calc(92vh / var(--cf-ts,1))`. Any `vh` or `vw` limit on a
+zoomed element needs the same division.
+
+Found by walking the published v553 as an emulated Android phone (touch, 412x839,
+360x616 and 320x560) at all three text sizes. Suite 30 part H holds it. A sheet
+is only wrong when it is TALLER than the limit, so the check opens the two tall
+ones and guards that they are.
