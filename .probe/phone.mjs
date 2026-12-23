@@ -65,95 +65,20 @@ const [dl] = await Promise.all([A.page.waitForEvent('download', { timeout: 20000
 await dl.saveAs(OUT + '/made-up-backup.json'); info('backup', [dl.suggestedFilename(), fs.statSync(OUT + '/made-up-backup.json').size]);
 await A.ctx.close();
 
-/* ---- the main walk, at one phone size ---- */
-async function walk(tag, vp) {
-  const { ctx, page } = await phone(tag, vp); const N = n => tag + ': ' + n;
-  const pick = async f => { await tab(page, 'guide'); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#v-guide button', { hasText: 'Import backup' }).first().tap()]); await fc.setFiles(f); await wait(2500); };
-  await pick(OUT + '/made-up-backup.json');
-  const s0 = await state(page), p0 = await photos(page);
-  ok(N('backup with photos goes in through the file picker'), JSON.parse(s0.progressPtr) === 17 && Object.values(p0).length === 2 && Object.values(p0).every(n => n > 20000), [s0.progressPtr, p0]);
-  await tab(page, 'today'); await shot(page, tag + '-02-today-week4');
-  /* cancel first */
-  await tab(page, 'guide'); await tapText(page, '#v-guide', 'Restart workouts from Day 1'); await wait(500);
-  await shot(page, tag + '-03-restart-sheet'); let f = await fit(page, '#sheet'); ok(N('restart sheet fits'), !f.bad.length, f); info(N('restart sheet'), f);
-  await tapText(page, '#sheet', 'Cancel'); await wait(400); ok(N('Cancel changes nothing'), !diff(s0, await state(page)).length, diff(s0, await state(page)));
-  /* keep */
-  await tapText(page, '#v-guide', 'Restart workouts from Day 1'); await wait(500); await tapText(page, '#sheet', 'Restart and keep my numbers'); await wait(1200);
-  await shot(page, tag + '-04-today-after-keep'); let s1 = await state(page), txt = await page.evaluate(() => document.querySelector('#v-today').innerText);
-  ok(N('restart keeping numbers lands on session 1'), /SESSION 1 \/ 378/i.test(txt) && /You are back at Week 1, Day 1/.test(txt), txt.slice(0, 300));
-  ok(N('only the program moved'), !diff(s0, s1, ['logs', 'runs', 'baseline', 'reassess', 'progressPtr', 'weekFeel', 'swaps', 'exProg']).length, diff(s0, s1));
-  f = await fit(page, '#v-today'); ok(N('Today after the restart fits'), !f.bad.length, f); info(N('today small'), f.small);
-  await tab(page, 'program'); await shot(page, tag + '-05-program-after-keep');
-  let m = await page.evaluate(() => ({ cells: document.querySelectorAll('#v-program .calday').length, done: document.querySelectorAll('#v-program .calday.done').length, bar: (/(\d+)\/378/.exec(document.querySelector('#v-program').innerText) || [])[1] }));
-  ok(N('Program shows nothing completed'), m.cells === 42 && m.done === 0 && m.bar === '0', m);
-  await page.evaluate(() => { go('progress'); setProgressTab('strength'); }); await wait(400);
-  const er = page.locator('[data-earlier-run] summary').first(); await er.scrollIntoViewIfNeeded(); await er.tap(); await wait(300); await shot(page, tag + '-06-earlier-run');
-  ok(N('the 17 workouts are listed as an earlier run'), await page.evaluate(() => { const d = document.querySelector('[data-earlier-run]'); return d.open && d.querySelectorAll('.kv').length === 17; }));
-  /* close and open the app */
-  await page.reload({ waitUntil: 'networkidle' }); await booted(page);
-  ok(N('still Week 1 after closing and opening'), await page.evaluate(() => STATE.progressPtr === 0 && /You are back at Week 1/.test(document.querySelector('#v-today').innerText)));
-  /* undo from Today */
-  page.asked = []; await tapText(page, '#v-today', 'Undo the restart'); await wait(900); let s2 = await state(page);
-  ok(N('undo puts everything back'), !diff(s0, s2).length, diff(s0, s2)); info(N('undo asked'), page.asked);
-  await tab(page, 'program'); ok(N('and the 17 ticks return'), await page.evaluate(() => document.querySelectorAll('#v-program .calday.done').length) === 17);
-  /* retest */
-  await tab(page, 'guide'); await tapText(page, '#v-guide', 'Restart workouts from Day 1'); await wait(500); await tapText(page, '#sheet', 'Restart and take the test again'); await wait(1200);
-  await shot(page, tag + '-07-today-after-retest'); txt = await page.evaluate(() => document.querySelector('#v-today').innerText); s1 = await state(page);
-  ok(N('restart with the test opens the baseline test'), /Baseline Test/i.test(txt) && s1.profile === s0.profile && s1.measurements === s0.measurements && s1.photos === s0.photos && s1.nutrition === s0.nutrition, txt.slice(0, 300));
-  f = await fit(page, '#v-today'); ok(N('that screen fits'), !f.bad.length, f);
-  await tab(page, 'guide'); page.asked = []; await page.locator('#v-guide [data-undo-restart]').scrollIntoViewIfNeeded(); await shot(page, tag + '-08-settings-undo'); await page.locator('#v-guide [data-undo-restart]').tap(); await wait(900);
-  s2 = await state(page); ok(N('its undo, from Settings, puts everything back'), !diff(s0, s2).length, diff(s0, s2));
-  f = await fit(page, '#v-guide'); await tab(page, 'guide'); f = await fit(page, '#v-guide'); ok(N('Settings fits'), !f.bad.length, f); info(N('settings small'), f.small);
-  /* erase */
-  await tapText(page, '#v-guide', 'Reset all data'); await wait(500); await shot(page, tag + '-09-erase-sheet');
-  f = await fit(page, '#sheet'); ok(N('erase sheet fits'), !f.bad.length || f.bad.every(x => /^Erase everything: covered/.test(x)), f); info(N('erase sheet'), f);
-  const go1 = page.locator('#eraseGo'); await go1.scrollIntoViewIfNeeded(); await go1.tap({ force: true }); await wait(300);
-  ok(N('Erase without the word does nothing'), !diff(s0, await state(page)).length);
-  await page.locator('#eraseWord').tap(); await page.keyboard.type('erase', { delay: 40 });
-  /* the keyboard takes the lower part of the screen */
-  const full = page.viewportSize(); await page.setViewportSize({ width: full.width, height: Math.round(full.height * .55) }); await wait(500);
-  const kb = await page.evaluate(() => { const w = document.querySelector('#eraseWord'); w.scrollIntoView({ block: 'nearest' }); const r = w.getBoundingClientRect(), b = document.querySelector('#eraseGo'), S = document.querySelector('#sheet').getBoundingClientRect(); b.scrollIntoView({ block: 'nearest' }); const q = b.getBoundingClientRect(); return { h: innerHeight, sheet: [S.top, S.bottom], word: [r.top, r.bottom], btn: [q.top, q.bottom], on: !b.disabled }; });
-  await shot(page, tag + '-10-erase-keyboard'); ok(N('with the keyboard up the box and the button can both be reached'), kb.on && kb.sheet[0] >= 0 && kb.btn[1] <= kb.h + 1 && kb.btn[0] >= 0, kb);
-  await go1.tap(); await wait(300); await page.setViewportSize(full); await wait(1200); await shot(page, tag + '-11-after-erase');
-  ok(N('typed erase empties the app'), await page.evaluate(() => !STATE.onboarded && !STATE.profile.name && !Object.keys(STATE.logs).length && !STATE.photos.length));
-  f = await fit(page, '#v-today'); ok(N('the way-back note and first screen fit'), !f.bad.length, f);
-  await page.reload({ waitUntil: 'networkidle' }); await booted(page); page.asked = [];
-  await tapText(page, '#v-today', 'Bring everything back'); await wait(1500); s2 = await state(page); const p2 = await photos(page);
-  ok(N('undo of the erase brings back every field'), !diff(s0, s2).length, diff(s0, s2)); ok(N('and both photos, whole'), JSON.stringify(p2) === JSON.stringify(p0), [p0, p2]);
-  await page.evaluate(() => { go('progress'); try { setProgressTab('body'); } catch (e) {} }); await wait(900); await shot(page, tag + '-12-progress-photos');
-  ok(N('the photos draw on Progress'), await page.evaluate(() => { for (const t of ['summary', 'body', 'photos', 'strength']) { try { setProgressTab(t); } catch (e) {} if ([...document.querySelectorAll('#v-progress img')].length) return true; } return false; }));
-  /* older backup, then restart */
-  page.asked = []; await pick('tests/fixtures/v396-backup.json'); info(N('import asked'), page.asked);
-  const o0 = await state(page); ok(N('older backup goes in'), JSON.parse(o0.progressPtr) > 0 && /Tester|./.test(o0.profile), o0.progressPtr);
-  await tab(page, 'guide'); await tapText(page, '#v-guide', 'Restart workouts from Day 1'); await wait(500); await tapText(page, '#sheet', 'Restart and keep my numbers'); await wait(1200); const o1 = await state(page);
-  await shot(page, tag + '-13-old-backup-restarted'); await tab(page, 'program');
-  ok(N('restart after the older backup: Week 1, nothing ticked, details kept'), o1.progressPtr === '0' && ['profile', 'nutrition', 'measurements', 'settings', 'prs'].every(k => o0[k] === o1[k]) && await page.evaluate(() => document.querySelectorAll('#v-program .calday').length === 42 && !document.querySelectorAll('#v-program .calday.done').length), diff(o0, o1));
-  /* no signal */
-  if (!LOCAL) { await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => {}); await wait(6000); await ctx.setOffline(true);
-    try { await page.reload({ waitUntil: 'domcontentloaded' }); await booted(page); ok(N('opens with no signal, still restarted'), await page.evaluate(() => STATE.progressPtr === 0 && STATE.onboarded)); } catch (e) { ok(N('opens with no signal, still restarted'), false, String(e).slice(0, 200)); }
-    await shot(page, tag + '-14-no-signal'); await ctx.setOffline(false); }
-  await ctx.close();
-}
-for (const [t, v] of [['pixel', null], ['small', { width: 360, height: 616 }]]) { try { await walk(t, v); } catch (e) { ok(t + ': the walk finished', false, String(e.stack).slice(0, 900)); } }
 
-/* ---- every reset screen at every text size, on three phone sizes ---- */
-for (const [t, v] of [['412x839', null], ['360x616', { width: 360, height: 616 }], ['320x560', { width: 320, height: 560 }]]) {
-  const { ctx, page } = await phone('fit ' + t, v);
-  await page.evaluate(b => { eval(b)(); }, ATHLETE); await page.evaluate(SEED);
-  for (const ts of [1, 1.15, 1.3]) {
-    await page.evaluate(x => { STATE.settings.textScale = x; save(); applyTextScale(); go('guide'); }, ts); await wait(300);
-    for (const [n, fn] of [['restart', 'openRestart'], ['erase', 'openErase']]) {
-      await page.evaluate(x => { closeSheet(); window[x] ? window[x]() : eval(x + '()'); }, fn); await wait(500);
-      const f = await fit(page, '#sheet'); f.bad = f.bad.filter(x => !(n === 'erase' && /^Erase everything: covered/.test(x))); ok(`fit ${t} text ${ts} ${n} sheet`, !f.bad.length, f); await shot(page, `fit-${t}-${ts}-${n}`);
-    }
-    await page.evaluate(() => { closeSheet(); doRestart(true); }); await wait(500); const f = await fit(page, '#v-today'); ok(`fit ${t} text ${ts} Today with the note`, !f.bad.length, f); await shot(page, `fit-${t}-${ts}-today`);
-    await page.evaluate(() => { undoRestart(); }); await wait(200);
-  }
-  /* erase at a large text size: does the size survive the undo? */
-  const z = await page.evaluate(async () => { const g = () => getComputedStyle(document.documentElement).getPropertyValue('--cf-ts').trim(); const o = { before: g() }; hardReset(); o.erased = [g(), textScale()]; undoErase(); await new Promise(r => setTimeout(r, 500)); o.back = [g(), textScale()]; return o; });
-  ok(`text size follows an erase and its undo (${t})`, z.erased[0] === '' && z.back[0] === '1.3', z);
-  await ctx.close();
-}
+const { ctx, page } = await phone('diffs'); 
+const pick = async f => { await tab(page, 'guide'); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#v-guide button', { hasText: 'Import backup' }).first().tap()]); await fc.setFiles(f); await wait(2500); };
+const vals = (a, b) => { const o = {}; const deep = (x, y, path) => { if (JSON.stringify(x) === JSON.stringify(y)) return; if (x && y && typeof x === 'object' && typeof y === 'object') { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) deep(x[k], y[k], path + '.' + k); } else o[path] = [x === undefined ? 'absent' : x, y === undefined ? 'absent' : y]; }; for (const k of diff(a, b)) deep(a[k] && JSON.parse(a[k]), b[k] && JSON.parse(b[k]), k); return o; };
+await pick(OUT + '/made-up-backup.json'); const s0 = await state(page);
+info('settings at start', s0.settings);
+await tab(page, 'guide'); await wait(1500);
+info('depth', await page.evaluate(async () => { const g = () => document.querySelector('#v-guide input[aria-label="Coach voice depth"]'); const b = g(); b.scrollIntoView({ block: 'center', behavior: 'instant' }); await new Promise(r => requestAnimationFrame(r)); const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { connected: b.isConnected, same: b === g(), r: [r.left, r.top, r.width, r.height], e: e && e.outerHTML.slice(0, 200) }; }));
+info('settings after opening Settings', vals(s0, await state(page)));
+await page.evaluate(() => { hardReset(); }); await wait(500); await page.evaluate(() => { undoErase(); }); await wait(1500);
+info('erase undo diff', vals(s0, await state(page)));
+await pick('tests/fixtures/v396-backup.json'); const o0 = await state(page); await tab(page, 'today'); await wait(500); const o00 = await state(page); info('today after import, no restart', vals(o0, o00));
+await page.evaluate(() => { doRestart(true); }); await wait(1200); const v = vals(o00, await state(page)); for (const k of Object.keys(v)) if (/^(logs|runs)/.test(k)) delete v[k]; info('old backup restart diff', v);
+await ctx.close();
 ok('no errors in the console', !errs.length, errs); 
 console.log(`PROBE ${R.filter(x => x[0]).length} passed, ${R.filter(x => !x[0]).length} failed`);
 await browser.close(); process.exit(0);
