@@ -383,7 +383,7 @@ export default async function run() {
       go('guide'); render();
       const html = document.querySelector('#v-guide').innerHTML;
       const withPhotos = { offered: html.includes('savePhotoFiles()'),
-        nearReset: html.indexOf('savePhotoFiles()') < html.indexOf('hardReset()'),
+        nearReset: html.indexOf('openErase()') > 0 && html.indexOf('savePhotoFiles()') < html.indexOf('openErase()'),
         counted: /Save my 1 progress photo\b/.test(html) };
       STATE.photos = []; save(); render();
       const without = document.querySelector('#v-guide').innerHTML.includes('savePhotoFiles()');
@@ -637,6 +637,13 @@ export default async function run() {
       try { localStorage.setItem(PREIMPORT_KEY, JSON.stringify(STATE)); } catch (e) {}
       hardReset();
       await new Promise(z => setTimeout(z, 700));
+      /* v553: the undo copy keeps the CURRENT photographs, and only those. The
+         one the pre-import snapshot named goes with that snapshot. */
+      o.inUndoWindow = await keys();
+      o.lsInUndoWindow = Object.keys(localStorage).sort();
+      o.copyHasKeys = /GEMINI-KEY|AZ-KEY/.test(localStorage.getItem(ERASED_KEY) || '');
+      deleteEraseCopyForGood();
+      await new Promise(z => setTimeout(z, 400));
       o.afterReset = await keys();
       o.allIdbAfter = await new Promise(res => { try { const rq = idb.transaction('kv', 'readonly').objectStore('kv').getAllKeys(); rq.onsuccess = () => res((rq.result || []).map(String).sort()); rq.onerror = () => res([]); } catch (e) { res([]); } });
       o.allLsAfter = Object.keys(localStorage).sort();
@@ -650,7 +657,10 @@ export default async function run() {
     t.eq('undoing an import takes the imported picture with it', r.afterUndo, ['ph_mine1', 'ph_mine2']);
     t.eq('and gives the athlete their own rows back', r.afterUndoRows, ['mine1', 'mine2']);
     t.eq('a second import clears the orphans no undo can reach any more', r.afterTwoImports, ['ph_u1', 'ph_u2']);
-    t.eq('"erase everything" leaves no photograph on the device at all', r.afterReset, []);
+    t.eq('an erase keeps only the current photographs, for its undo', r.inUndoWindow, ['ph_u2']);
+    t.eq('and the undo copy is the only other thing in localStorage', r.lsInUndoWindow, ['coreforge.v1', 'coreforge.v1.erased']);
+    t.ok('which carries no API key', r.copyHasKeys === false, r);
+    t.eq('"delete the copy for good" leaves no photograph on the device at all', r.afterReset, []);
     t.eq('and nothing but the fresh state is left in the device store', r.allIdbAfter, ['coreforge.v1']);
     t.eq('or in localStorage — the pre-import snapshot goes with it', r.allLsAfter, ['coreforge.v1']);
     t.ok('guard: it really was a reset', r.reallyReset, r);

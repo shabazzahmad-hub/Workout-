@@ -4914,7 +4914,7 @@ export default async function run() {
     const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     t.ok('the name box is capped at the 60 the boot repair keeps', /id="ob-name" maxlength="60"/.test(src) && /\$\('#ob-name'\)\.value\|\|''\)\.trim\(\)\.slice\(0,60\)/.test(src));
     t.ok('self-update unregisters only this app\'s own scope', /reg&&reg\.scope===new URL\('\.\/',location\.href\)\.href\)await reg\.unregister\(\)/.test(src));
-    t.ok('hard reset prunes with the snapshots excluded', /prunePhotoBlobs\(\[\],\{snapshots:false\}\)/.test(src));
+    t.ok('hard reset prunes with the snapshots excluded', /prunePhotoBlobs\(noUndo\?\[\]:eraseCopyPhotoIds\(\),\{snapshots:false\}\)/.test(src));
     errors.forEach(e => t.fail('page error on the restore keys', e));
     await browser.close();
   }
