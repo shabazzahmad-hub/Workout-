@@ -527,7 +527,7 @@ export default async function run() {
     await page.evaluate(measure);
     const none = await page.evaluate(() => ({ map: Object.keys(CLIP_BY),
       bad: Object.keys(CLIP_BY).filter(f => !Object.values(EX).some(e => e.vid === f) && ![...WARMUP_FLOW, ...COOLDOWN_FLOW].some(i => i.vid === f)),
-      quiet: Object.keys(EX).filter(k => EX[k].vid && !Object.hasOwn(CLIP_BY, EX[k].vid)).every(k => !/pl-vidby/.test(plRingMediaHTML(EX[k]))) }));
+      quiet: Object.keys(EX).filter(k => EX[k].vid && !Object.hasOwn(CLIP_BY, EX[k].vid)).every(k => !/class="pl-vidby"/.test(plRingMediaHTML(EX[k]))) }));
     t.ok('every clip that names a maker is a clip the app plays', !none.bad.length, none);
     t.ok('FLOOR: a clip with no maker to name says nothing', none.quiet, none);
 
@@ -546,7 +546,6 @@ export default async function run() {
       const at = `@ ${vp.width}x${vp.height}`;
       await workOn('count8');
       check('player ' + at, await page.evaluate(() => __by('#plBody')));
-      if (vp === PHONE) console.log('SHOT ' + (await page.screenshot({ type: 'jpeg', quality: 45 })).toString('base64'));
       await page.evaluate(async () => { playerQuit(); await new Promise(z => setTimeout(z, 250)); });
       check('warm-up ' + at, await page.evaluate(async clip => {
         runFlow([{ n: 'Test', secs: 40, pos: 'stand', cue: 'Drive the knees up and pump the arms.', img: 'wu-march.jpg', vid: clip }], 'Warm-up', 'var(--fire)');
