@@ -1518,14 +1518,18 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (ten in v562, ten in v563) ---
-     Ten at once is ten chances to wire a file to its neighbour, so each is
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22) ---
+     Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
     const keys = ['squatjack', 'sideplankreach', 'sbagshuttle', 'hollowflutter', 'reverselunge',
       'kbrow', 'reverseplank', 'bicycle', 'dbfloor', 'hiplift',
       'standingoblique', 'kbrenegade', 'hindupushup', 'inclinepushup', 'vertcrunch',
-      'tempopushup', 'dbrdl', 'chinup', 'dbpallof', 'pikepushup'];
+      'tempopushup', 'dbrdl', 'chinup', 'dbpallof', 'pikepushup',
+      'plankjack', 'mountainclimber', 'crossclimber', 'sprawl', 'pseudoplanche', 'typewriter',
+      'highknees', 'fastfeet', 'flutter', 'hollowrock', 'legraise', 'singlebridge',
+      'hipthrust', 'situp', 'russiantwist', 'weightedtwist', 'sidedip', 'kneeraise',
+      'invertedrowelev', 'crabwalk', 'bearcrawl', 'plankrot'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {
