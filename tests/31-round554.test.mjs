@@ -103,6 +103,10 @@ export default async function run() {
       normalizeState(); o.absent = !('beatTrack' in S) && !('trackTempo' in S);
       go('guide'); render(); clearTimeout(loadCoachVoices._t);
       const chips = () => [...V().querySelectorAll('[data-beat-track]')];
+      /* The three choices are one named group and every one says whether it is
+         on; a Preview button is an action, so it carries no such state. */
+      const grp = V().querySelector('[role="group"][aria-label="Music track"]');
+      o.group = [grp ? grp.querySelectorAll('[aria-pressed]').length : 0, V().querySelectorAll('[data-beat-prev][aria-pressed]').length];
       const onNow = () => chips().filter(c => c.classList.contains('on') && c.getAttribute('aria-pressed') === 'true').map(c => c.dataset.beatTrack);
       o.shown = chips().map(c => c.querySelector('b').textContent); o.previews = V().querySelectorAll('[data-beat-prev]').length;
       o.first = onNow(); o.label = document.querySelector('#beatTempoLbl').textContent;
@@ -125,6 +129,7 @@ export default async function run() {
     });
     t.ok('an athlete who never chose stays on the classic beat, with nothing stored', r.absent && r.first.join() === 'lofi' && r.label === '78 BPM', r);
     t.eq('Settings offers all three, each with a preview', [r.shown.join(', '), r.previews], ['Classic, Iron Drums, High Ground', 3]);
+    t.eq('the three are one named group, each saying whether it is on', r.group, [3, 0]);
     t.ok('and the rows fit a phone', r.fits, r);
     t.ok('tapping a track chooses it, alone', r.iron.join() === 'iron' && r.ironStored === 'iron' && r.high.join() === 'high', r);
     t.eq('each opens at the speed it was written for', [r.ironLabel, r.highLabel], ['80 BPM', '104 BPM']);
