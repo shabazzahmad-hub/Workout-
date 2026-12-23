@@ -517,6 +517,78 @@
   .btn.t-gold{background:rgba(231,181,60,.16);border:1px solid rgba(231,181,60,.55);color:#f2d27a}
   .btn.t-teal{background:color-mix(in srgb,var(--fire) 14%,transparent);border:1px solid color-mix(in srgb,var(--fire) 55%,transparent);color:var(--fire)}
   .btn.t-blue:active,.btn.t-purple:active,.btn.t-red:active,.btn.t-green:active,.btn.t-gold:active,.btn.t-teal:active{filter:brightness(1.25)}
+  /* ---- LOOKS (v557): a scheme that recolours the surfaces too -------------
+     Mint, Ember, Ion and Ice change the accent and sit on the navy above. A
+     theme with `look:true` also gets data-look="<its key>" on <html>, and one
+     block here gives it its own backgrounds, cards, text and status colours.
+     applyTheme() takes the attribute off for every other theme, so nothing
+     here can leak into the four that were there before.
+
+     THE ACCENT MUST NOT BE A STATUS. Olive's brass is near the warning yellow,
+     so its warnings are amber. Black & Red's accent IS the colour an error had,
+     so there an error or a delete is ORANGE, a warning is YELLOW, and a middling
+     score (--st-mid) is steel, never red. */
+  :root[data-look="olive"]{
+    --bg:#141a0b; --bg2:#1a2110; --card:#242c17; --card2:#303a20; --card3:#465230; --bgrgb:20,26,11;
+    --line:rgba(236,230,196,.13); --line2:rgba(236,230,196,.24);
+    --ink:#f7f5ea; --muted:#c3c7ab; --dim:#abb092; --muted2:#abb092;
+    --plhalo:rgba(8,10,4,.95);
+    --blue:#a5c0d1; --teal:#a5c0d1; --teal-d:#7f9cae; --violet:#5d6b45; --violet-d:#414c30;
+    --gold:#ff9a42; --pink:#ff8990; --pink-d:#e0555f; --red:#ff8990; --st-mid:#a5c0d1;
+    --mark:linear-gradient(145deg,#ecd185,#a98530); --brandInk:#181203;
+    --h-anterior:linear-gradient(140deg,#1c2310,#5f6b2c); --h-oblique:linear-gradient(140deg,#1e2420,#4a5a4e);
+    --h-lower:linear-gradient(140deg,#1f231a,#55603f); --h-dynamic:linear-gradient(140deg,#2a2412,#75602a);
+    --h-rest:linear-gradient(140deg,#1f2417,#46503a); --h-fullbody:linear-gradient(140deg,#1c2310,#66702f);
+    --h-metcon:linear-gradient(140deg,#2c2614,#7a672c);
+  }
+  :root[data-look="blackred"]{
+    --bg:#050505; --bg2:#0b0b0c; --card:#141415; --card2:#1f1f21; --card3:#303034; --bgrgb:5,5,5;
+    --line:rgba(255,255,255,.13); --line2:rgba(255,255,255,.24);
+    --ink:#f8f6f6; --muted:#b5afb0; --dim:#9b9495; --muted2:#9b9495;
+    --plhalo:rgba(0,0,0,.95);
+    --blue:#bcc6d4; --teal:#bcc6d4; --teal-d:#929dad; --violet:#5b6270; --violet-d:#3a3f49;
+    --gold:#ffdc4a; --pink:#ff9d42; --pink-d:#e07a1c; --red:#ff9d42; --st-mid:#bcc6d4; --st-lvl:#f8f6f6;
+    --mark:linear-gradient(145deg,#cf2430,#7d0d16); --brandInk:#ffffff;
+    --h-anterior:linear-gradient(140deg,#1c0a0c,#8a1a24); --h-oblique:linear-gradient(140deg,#17171a,#4a4d55);
+    --h-lower:linear-gradient(140deg,#141416,#3f4249); --h-dynamic:linear-gradient(140deg,#221012,#7a2a2a);
+    --h-rest:linear-gradient(140deg,#17171a,#3a3a40); --h-fullbody:linear-gradient(140deg,#1c0a0c,#98202b);
+    --h-metcon:linear-gradient(140deg,#1a1210,#7a3a1a);
+  }
+  [data-look] .logo,[data-look] .brandmark{background:var(--mark)}
+  [data-look] .hero.anterior{background:var(--h-anterior)}
+  [data-look] .hero.oblique{background:var(--h-oblique)}
+  [data-look] .hero.lower{background:var(--h-lower)}
+  [data-look] .hero.dynamic{background:var(--h-dynamic)}
+  [data-look] .hero.rest{background:var(--h-rest)}
+  [data-look] .hero.fullbody{background:var(--h-fullbody)}
+  [data-look] .hero.metcon{background:var(--h-metcon)}
+  [data-look] .herophoto .hp-grad{background:linear-gradient(180deg,rgba(var(--bgrgb),.15) 0%,rgba(var(--bgrgb),.55) 42%,rgba(var(--bgrgb),.97) 100%)}
+  [data-look] .splash{background:var(--bg)}
+  [data-look] .splash .sgrad{background:radial-gradient(120% 80% at 50% 30%,rgba(var(--bgrgb),.25),rgba(var(--bgrgb),.15) 35%,rgba(var(--bgrgb),.96) 100%)}
+  [data-look] .ex-check{border-color:var(--line2)}
+  [data-look] .ex.done .ex-check{border-color:var(--green)}
+  /* The pickers in Settings carry the navy field colour inline. */
+  [data-look] [style*="background:#141b26"]{background:var(--card2)!important;color:var(--ink)!important}
+  /* A tag filled with the accent names no text colour of its own. */
+  [data-look] .tag[style*="background:var(--fire)"]{color:var(--accInk)}
+  /* Nor can the small print on a chosen chip afford to be faded as well. */
+  [data-look] .chip.on [style*="opacity:.85"]{opacity:1!important}
+  /* Black & Red only: the main button is white on deep red, because the light
+     end of the usual gradient reads as pink; and an accent note is a card with
+     a red edge, because a box filled with red reads as an error. */
+  [data-look="blackred"] .btn.primary{background:linear-gradient(135deg,#d3212d,#a5121d);color:#fff}
+  /* Small red words on a red tint need the lighter red to stay above 4.5:1. */
+  [data-look="blackred"] .pill,[data-look="blackred"] .chip.on,[data-look="blackred"] .ttab.on,[data-look="blackred"] .tile.accent,
+  [data-look="blackred"] .btn.t-teal,[data-look="blackred"] .tag.anterior,[data-look="blackred"] .tag.chest,[data-look="blackred"] .nav button.on{color:var(--fire-l)}
+  /* A training-day chip is a chip AND a filled day: the fill wins, so its ink must. */
+  [data-look="blackred"] .daypick button.on{color:var(--accInk)}
+  /* And the lighter red as a wide band reads as pink, so bands use the full one. */
+  [data-look="blackred"] .pbar:not(.green)>i{background:linear-gradient(90deg,var(--fire-d),var(--fire))}
+  [data-look="blackred"] .barmini>i{background:linear-gradient(180deg,var(--fire),var(--fire-d))}
+  [data-look="blackred"] .pl-seg.done{background:var(--fire-d)}
+  [data-look="blackred"] .pl-seg.cur{background:var(--fire)}
+  [data-look="blackred"] .pl-ring circle[stroke="var(--fire-l)"]{stroke:var(--fire)}
+  [data-look="blackred"] .note.fire{background:var(--card2);border-color:var(--line);border-left:3px solid var(--fire);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -615,7 +687,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='556';
+const APP_VERSION='557';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -14591,6 +14663,10 @@ const THEMES={
   ember:{acc:'#ff5a1f',acc2:'#ffa23d',acc3:'#e0450f',accInk:'#140600',soft:'rgba(255,90,31,.13)',name:'Ember'},
   ion:{acc:'#c9f24e',acc2:'#e6ff9b',acc3:'#a8cc32',accInk:'#0f1400',soft:'rgba(201,242,78,.12)',name:'Ion'},
   ice:{acc:'#4fa8ff',acc2:'#8fd4ff',acc3:'#2b7ed6',accInk:'#00101f',soft:'rgba(79,168,255,.13)',name:'Ice'},
+  /* look:true: the surfaces change too, from the LOOKS block in the stylesheet.
+     bar is the phone's status-bar colour and matches that block's --bg. */
+  olive:{acc:'#dcb54d',acc2:'#ecd185',acc3:'#a98530',accInk:'#181203',soft:'rgba(220,181,77,.12)',name:'Olive & Brass',look:true,bar:'#141a0b'},
+  blackred:{acc:'#ff4752',acc2:'#ff6d73',acc3:'#c4202c',accInk:'#140002',soft:'rgba(255,71,82,.12)',name:'Black & Red',look:true,bar:'#050505'},
 };
 const THEME_DEFAULT='mint';
 /* MEMBERSHIP, not truthiness. An inherited key is truthy — THEMES['constructor']
@@ -14606,6 +14682,12 @@ function themeName(k){
 function applyTheme(k){
   const r=document.documentElement.style;
   const props=['--fire','--fire-d','--fire-l','--accInk','--accSoft'];
+  /* v557: the surfaces and the status bar, on EVERY path through here, so
+     leaving a look (including for the default, which returns early) clears it. */
+  const L=themeName(k)&&THEMES[k].look?THEMES[k]:null,root=document.documentElement;
+  if(L)root.setAttribute('data-look',k);else root.removeAttribute('data-look');
+  try{const m=document.querySelector('meta[name="theme-color"]');
+    if(m){if(!m.dataset.base)m.dataset.base=m.content;m.content=L?L.bar:m.dataset.base;}}catch(e){}
   /* The default accent is defined in CSS, which has light- and dark-mode values.
      Writing it inline here would win over both and leave mint text on a white card,
      so for the default we clear the overrides and let the stylesheet decide. */
@@ -19099,7 +19181,7 @@ function readinessTrendHTML(){
     const A={sleep:avg('sleep'),sore:avg('sore'),energy:avg('energy'),score:avg('score')};
     const names={sleep:'Sleep',sore:'Soreness',energy:'Energy'};
     const low=['sleep','sore','energy'].filter(k=>A[k]!=null).sort((a,b)=>A[a]-A[b])[0];
-    const col=s=>s>=80?'var(--green)':s>=60?'var(--gold)':s>=40?'var(--fire-l)':'var(--red,#ff6b6b)';
+    const col=s=>s>=80?'var(--green)':s>=60?'var(--gold)':s>=40?'var(--st-mid,var(--fire-l))':'var(--red,#ff6b6b)';
     const cells=w.map(x=>`<span title="${x.k}${x.r?': '+x.r.score+'%':': no check-in'}" style="flex:1;height:22px;border-radius:5px;background:${x.r?col(x.r.score):'var(--card2)'};${x.r?'':'border:1px dashed var(--line);'}"></span>`).join('');
     const tip=(low&&A[low]<60)?` <b>${names[low]}</b> is your lowest — the one most worth fixing first.`:' All three are holding up.';
     return `<div class="section-label">Readiness · last 14 days</div><div class="card pad" data-readiness-trend="${got.length}">
@@ -19133,7 +19215,7 @@ function readinessCardHTML(){
   const r=readinessToday();
   // unfilled state is a quiet prompt, not a third full-size CTA competing with Start
   if(!r)return `<button class="slimbtn" onclick="_rdy={};openReadiness()">🌡️ Readiness check — tune today's load</button>`;
-  const s=r.score;const tag=s>=80?['Primed','var(--green)']:(s>=60?['Ready','var(--fire-l)']:(s>=40?['Ease up','var(--gold)']:['Recover','var(--pink)']));
+  const s=r.score;const tag=s>=80?['Primed','var(--green)']:(s>=60?['Ready','var(--st-mid,var(--fire-l))']:(s>=40?['Ease up','var(--gold)']:['Recover','var(--pink)']));
   return `<div class="note ${s<40?'warn':'info'}" style="margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>🌡️ <b>Readiness ${s}%</b> · <span style="color:${tag[1]}">${tag[0]}</span>${s<40?' — today eased; consider rest/deload':(s>=80?' — load turned up 🔥':'')}</span><button class="btn sm ghost" style="width:auto;flex:0 0 auto" onclick="_rdy={};openReadiness()">Update</button></div>`;
 }
 /* ---- #3 Goal ETA projection ---- */
@@ -21423,7 +21505,7 @@ function openStandards(){
     const st=STANDARDS[k];const pr=bestFor(k);const lvl=pr?strengthLevel(pr,st.t):-1;
     const val=pr?(st.unit==='time'?fmtTime(pr):plural(pr,'rep')):'—';
     const badge=lvl>=0?LEVELS[lvl]:'Not tested';
-    const color=lvl>=4?'var(--gold)':(lvl>=3?'var(--green)':(lvl>=2?'var(--fire-l)':(lvl>=1?'var(--teal)':'var(--muted)')));
+    const color=lvl>=4?'var(--gold)':(lvl>=3?'var(--green)':(lvl>=2?'var(--st-lvl,var(--fire-l))':(lvl>=1?'var(--teal)':'var(--muted)')));
     const pct=pr?clamp((lvl/4)*100,5,100):0;
     return `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between"><span><b>${st.n}</b> <span class="tiny muted">· ${val}</span></span><span class="tiny" style="font-weight:800;color:${color}">${badge}</span></div>
       <div class="pbar" style="margin-top:6px"><i style="width:${pct}%;background:${color}"></i></div>
@@ -27731,7 +27813,7 @@ h+=`<div class="section-label">What changes, and when</div>
   // settings / data
   h+=DISCLAIMER();
   h+=`<div class="section-label" id="settingsAnchor" style="scroll-margin-top:70px">Settings</div><div class="card pad">
-    <div style="padding:2px 0 8px"><div class="tiny muted" style="margin-bottom:8px">Accent theme</div>${themeChipsHTML()}</div>
+    <div style="padding:2px 0 8px"><div class="tiny muted" style="margin-bottom:8px">Color scheme</div>${themeChipsHTML()}</div>
     <div style="padding:2px 0 8px" data-textscale><div class="tiny muted" style="margin-bottom:8px">Text size</div>${textScaleHTML()}</div>
     <div class="divider" style="margin:8px 0"></div>
     <div class="row" style="justify-content:space-between;padding:6px 0"><span>Sound cues</span><button class="chip ${STATE.settings.sound?'on':''}"${pressed(STATE.settings.sound)} onclick="toggleSetting('sound')">${STATE.settings.sound?'On':'Off'}</button></div>
@@ -28533,7 +28615,7 @@ function undoErase(){
     save();
     if(!_lsOk){try{localStorage.setItem(ERASED_KEY,raw);}catch(e){}}
     prunePhotoBlobs((STATE.photos||[]).map(x=>x&&x.id).filter(Boolean));
-    applyTheme();go('today');
+    applyTheme(STATE.settings.theme);go('today');   // v557: with no name this painted Mint until the next launch
     toast('Everything is back',3200);
   }catch(e){toast('Could not bring it back');}
 }
@@ -30468,6 +30550,12 @@ function validateData(){
         if(typeof t[f]!=='string'||!t[f].trim())
           errs.push('THEMES.'+k+': no "'+f+'" — applyTheme() would write the text undefined into the page');});
     });
+    /* A look with no block in the stylesheet would change the accent and leave
+       the navy, and a missing bar writes the word undefined into the page. */
+    Object.keys(THEMES).filter(k=>THEMES[k]&&THEMES[k].look).forEach(k=>{
+      if(!/^#[0-9a-f]{6}$/.test(THEMES[k].bar||''))errs.push('THEMES.'+k+': a look needs "bar", the status-bar colour');
+      if(![...document.querySelectorAll('style')].some(e=>e.textContent.indexOf('[data-look="'+k+'"]')>=0))
+        errs.push('THEMES.'+k+': a look with no [data-look="'+k+'"] block in the stylesheet');});
     if(!THEMES[THEME_DEFAULT])errs.push('THEME_DEFAULT "'+THEME_DEFAULT+'" is not a theme');
   }catch(e){errs.push('THEMES: could not be checked — '+e.message);}
   /* ---- the recipe bank -----------------------------------------------------
