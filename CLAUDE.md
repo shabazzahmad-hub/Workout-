@@ -24789,7 +24789,7 @@ files. Neither failure was the change:
 A check that depends on what an earlier block left behind, or on a random number,
 passes until the day it stops a release.
 
-## A clip can name the service that made it
+## A clip can name the service that made it (v559)
 
 Some clips come from a service whose terms ask for its name wherever the clip is
 shown (Kling AI's do), and the athlete chose a small line in the app for it.
@@ -24802,5 +24802,7 @@ by a movement and by a warm-up step, and two flags would drift.
 - **Keep the maker's mark in the file.** Ship such a clip wide, with the mark still
   in its corner, and let the round window do the framing. Cropping the file to a
   square would take the mark out.
+- The first two are the 8-Count Push-Up and the Bent-Knee Dragon Flag. The Full
+  Dragon Flag keeps its photo, because its legs are straight.
 - Suite 16 plays a tiny WebM for this, because its browser cannot decode H.264 and
   an .mp4 falls back to the photo before anything is measured.
