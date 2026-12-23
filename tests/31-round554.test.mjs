@@ -83,7 +83,14 @@ export default async function run() {
       const loop = bar * 16, ac = new OfflineAudioContext(2, Math.ceil((loop + bar * 2) * SR), SR);
       const master = ac.createGain(); master.gain.value = 1 * 0.9; master.connect(ac.destination);   // the slider at 100%
       const out = ac.createGain(); out.connect(master);
-      const K = kitMake(ac, out); tk.start(K);
+      /* The drums and the hall are made of Math.random() noise, so the same mix
+         measured 1.05 on one run and 1.052 on the next, and stopped a release that had
+         not touched it (v558). A fixed noise makes this a check of the notes and
+         the levels, which are what a change can break. */
+      const rnd = Math.random; let q = 1;
+      Math.random = () => { q = (q + 0x6D2B79F5) | 0; let x = Math.imul(q ^ (q >>> 15), 1 | q); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+      let K; try { K = kitMake(ac, out); } finally { Math.random = rnd; }
+      tk.start(K);
       for (let i = 0; i < 16 * 18; i++) tk.step(K, i % 16, Math.floor(i / 16), i * sd, sd);
       const buf = await ac.startRendering(); _kitBuf = keep;
       const L = buf.getChannelData(0), R = buf.getChannelData(1);
@@ -92,6 +99,7 @@ export default async function run() {
       const at = Math.round(loop * SR); let step = 0; for (let i = at - 3; i < at + 3; i++) step = Math.max(step, Math.abs(L[i + 1] - L[i]));
       return { peak: +peak.toFixed(3), dc: dc / L.length, rms, step };
     }, id);
+    if (process.env.CI) console.log('    ' + id + ' peak at 100% volume, fixed noise: ' + r.peak);
     t.ok(id + ': the full mix at 100% volume does not clip', r.peak > 0.4 && r.peak <= 1.05, r);
     t.ok(id + ': no bar is silent or jumps out', Math.min(...r.rms) > -30 && Math.max(...r.rms) - Math.min(...r.rms) < 5, r);
     t.ok(id + ': the loop point has no jump', r.step < 0.12 && Math.abs(r.dc) < 0.01, r);
