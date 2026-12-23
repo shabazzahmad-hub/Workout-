@@ -322,6 +322,7 @@
   .hm{aspect-ratio:1;border-radius:5px;background:var(--card2);border:1px solid var(--line)}
   .hm.on{background:var(--fire);border-color:var(--fire)}
   .hm.rest{background:rgba(255,255,255,.10)}
+  .hm.prev{background:transparent;border:2px dashed var(--fire)}
   /* Stats grid */
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
@@ -614,7 +615,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='552';
+const APP_VERSION='553';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -2089,6 +2090,10 @@ const PREIMPORT_KEY=STORE_KEY+'.preimport';
    state gets replaced: another tab saving over work this one had already
    written. See the storage listener. */
 const CROSSTAB_KEY=STORE_KEY+'.crosstab';
+/* v553: what "Erase everything" keeps so it can be undone — {at, state}, with
+   both API keys stripped. Offered for UNDO_DAYS and deleted after that. */
+const ERASED_KEY=STORE_KEY+'.erased';
+const UNDO_DAYS=30;
 const DEFAULT_STATE=()=>({
   version:1,
   onboarded:false,
@@ -2155,7 +2160,7 @@ function idbKeys(){return new Promise(res=>{try{if(!idb)return res([]);const rq=
    be undone" and stay on the device for ever, unreachable by any screen.
    These are pictures of somebody's body, so that is the most expensive promise
    in the app to leave unkept. */
-/* A picture one of the two one-step-back snapshots still names is not an
+/* A picture one of the one-step-back snapshots still names is not an
    orphan: the Restore button that snapshot drives would put its row back with
    nothing behind it, and a photo is the one thing here that cannot be taken
    again. So the snapshots' ids are kept unless the caller says otherwise —
@@ -2164,9 +2169,10 @@ function idbKeys(){return new Promise(res=>{try{if(!idb)return res([]);const rq=
    snapshots as they stood when the prune was asked for. */
 function _snapshotPhotoIds(){
   const out=[];
-  [PREIMPORT_KEY,CROSSTAB_KEY].forEach(k=>{try{
+  [PREIMPORT_KEY,CROSSTAB_KEY,ERASED_KEY].forEach(k=>{try{
     const snap=localStorage.getItem(k);if(!snap)return;
-    const p=_jsonSafe(snap);
+    let p=_jsonSafe(snap);
+    if(k===ERASED_KEY)p=p&&p.state;   // v553: the erase copy wraps the state in its date
     ((p&&Array.isArray(p.photos))?p.photos:[]).forEach(x=>{if(x&&x.id)out.push(String(x.id));});
   }catch(e){}});
   return out;
@@ -4940,11 +4946,11 @@ function renderToday(){
   try{armComeback();}catch(e){}   // arm a non-punishing ease-in BEFORE any markup is built
   if(!STATE.onboarded){obMount(v);return;}                    // first run always lands here
   if(OB_EDIT&&OB_HOST==='v-today'){obMount(v);return;}
-  if(!STATE.baseline){v.innerHTML=baselineIntroHTML();const sa=$('#startAssess');if(sa)sa.onclick=()=>openAssessment(false);return;}
+  if(!STATE.baseline){v.innerHTML=restartNoteHTML()+baselineIntroHTML();const sa=$('#startAssess');if(sa)sa.onclick=()=>openAssessment(false);return;}
   const gate=reassessGate();
   if(gate){v.innerHTML=reassessIntroHTML(gate);const sr=$('#startReassess');if(sr)sr.onclick=()=>openAssessment(gate);return;}
   if(STATE.progressPtr>=SESSIONS_PER_CYCLE*TOTAL_CYCLES){v.innerHTML=finishedHTML();return;}
-  v.innerHTML=todayWorkoutHTML();
+  v.innerHTML=restartNoteHTML()+todayWorkoutHTML();
   wireToday();
   try{showInstallHint();}catch(e){}   // v547: the re-render must not take the install offer with it
 }
@@ -5013,6 +5019,7 @@ function onboardHTML(){
       <div class="hp-focus" style="opacity:.9">${edit?'Change anything — your progress is kept':'Core &amp; abs first — then full-body training for the rest of the program'}</div>
     </div>
   </div>
+  ${edit?'':eraseUndoNoteHTML()}
   <div class="note fire" style="margin-bottom:12px">${edit?'Update any answer and tap <b>Save changes</b>. The app then shows you what each change did to your sessions — nothing is reset.':'Answer a few questions and CoreForge tailors your whole plan — training, focus, equipment and meals — to <b>you</b>.'}</div>
   <div style="margin:0 2px 12px"><div class="pbar"><i id="ob-fill" style="width:${100/OB_STEPS}%"></i></div>
     <div class="tiny muted" id="ob-steplbl" style="margin-top:6px">Step 1 of ${OB_STEPS} · v${APP_VERSION} · changes save as you go</div></div>
@@ -5745,6 +5752,11 @@ function finishedHTML(){
 }
 function restartProgram(){
   if(!confirm('Start a fresh block? Your history stays saved; you\'ll re-take the baseline.'))return;
+  doRestart(false);
+}
+/* The run being closed, moved into STATE.runs whole. Returns the entry, or null
+   when there was nothing to keep. */
+function _archiveRun(){
   // swaps are keyed by absolute progressPtr — keeping them would re-apply choices
   // made in a different block to the new one
   /* STATE.logs is the permanent record every lifetime counter reads —
@@ -5790,13 +5802,54 @@ function restartProgram(){
      measured themselves and restarted before training would otherwise lose the
      one thing they had recorded — the same reasoning the comment above gives
      for archiving part-finished runs. */
-  if(Object.keys(STATE.logs||{}).length>0||STATE.baseline||_hadReassess){
-    if(!Array.isArray(STATE.runs))STATE.runs=[];
-    STATE.runs.push({endedAt:todayISO(),sessions:_done,logs:STATE.logs,
-      baseline:STATE.baseline||null,reassess:STATE.reassess||{}});
-  }
+  if(!(Object.keys(STATE.logs||{}).length>0||STATE.baseline||_hadReassess))return null;
+  if(!Array.isArray(STATE.runs))STATE.runs=[];
+  const run={endedAt:todayISO(),sessions:_done,logs:STATE.logs||{},
+    baseline:STATE.baseline||null,reassess:STATE.reassess||{}};
+  STATE.runs.push(run);
+  return run;
+}
+/* THE NUMBERS A RESTART CAN KEEP (v553): the newest real test, as the baseline
+   of the new run. A later re-test lies over the baseline test by test, exactly
+   as currentMaxes() reads the two, and `subs` moves with each test because a
+   max is only readable beside the movement it was measured on. A deferred
+   re-test is the previous block's numbers under a new date, so it is skipped.
+   `carried` marks a record the archive already holds, so the strength chart
+   does not draw one test twice. */
+function carriedBaseline(){
+  const b=STATE.baseline;
+  if(!b||typeof b!=='object'||!b.maxes)return null;
+  const copy=x=>JSON.parse(JSON.stringify(x));
+  let out=copy(b);
+  const R=(STATE.reassess&&typeof STATE.reassess==='object')?STATE.reassess:{};
+  Object.keys(R).map(Number).sort((x,y)=>x-y).forEach(k=>{
+    if(!isRealRetest(R[k]))return;
+    const r=copy(R[k]);
+    const subs=(out.subs||r.subs)?Object.assign({},out.subs||{}):undefined;
+    if(subs)Object.keys(r.maxes).forEach(t=>{if(r.subs&&r.subs[t])subs[t]=r.subs[t];else delete subs[t];});
+    const maxes=Object.assign({},out.maxes,r.maxes);
+    if(r.results||out.results)r.results=Object.assign({},out.results||{},r.results||{});
+    if(!r.estimated)delete out.estimated;
+    out=Object.assign(out,r,{maxes});
+    if(subs)out.subs=subs;
+  });
+  delete out.deferred;
+  out.carried=true;
+  return out;
+}
+/* Back to Week 1, Day 1 (v553). `keep` true carries the athlete's own numbers —
+   the test results AND the tuning measured against them (adapt, exAdapt), which
+   is not the double count rebaseAdapt() exists for because nothing is being
+   re-measured. `keep` false clears both and the baseline is taken again.
+   Profile, goals, food, photos, measurements, records and settings are not
+   touched by either, and undoRestart() puts the old run back. */
+function doRestart(keep){
+  const prev=JSON.parse(JSON.stringify({progressPtr:STATE.progressPtr,weekFeel:STATE.weekFeel||{},swaps:STATE.swaps||{},
+    adapt:STATE.adapt,exAdapt:STATE.exAdapt||{},exProg:STATE.exProg||{}}));
+  const kept=keep?carriedBaseline():null;
+  const run=_archiveRun();
   STATE.logs={};
-  STATE.baseline=null;STATE.reassess={};STATE.progressPtr=0;STATE.weekFeel={};STATE.swaps={};
+  STATE.baseline=kept;STATE.reassess={};STATE.progressPtr=0;STATE.weekFeel={};STATE.swaps={};
   /* The live-session scratch describes the run being archived, not the one
      starting. TRANSIENT_KEYS is already the list of exactly those keys — the
      export and the import both ask it — and this function was the one place
@@ -5804,8 +5857,91 @@ function restartProgram(){
      matched the new block's slot 0 and offered to resume a session out of the
      archived run. */
   TRANSIENT_KEYS.forEach(k=>{delete STATE[k];});
-  rebaseAdapt();
+  try{_lastSessionClock=null;}catch(e){}   // a finished-but-unrated session of the old run matches slot 0 of the new one
+  if(!kept)rebaseAdapt();
+  /* exProg.key is a pointer into the OLD run: left on, no session of the new
+     one would count toward a step until the pointer passed it again. */
+  else Object.values(STATE.exProg||{}).forEach(r=>{if(r&&typeof r==='object')delete r.key;});
+  delete STATE._restartUndo;
+  if(run){run.rid='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    STATE._restartUndo={at:Date.now(),rid:run.rid,prev};}
+  TODAY_TAB='workout';
   save();go('today');
+}
+/* The restart that can still be undone, or null. The old run itself is in
+   STATE.runs, found by id, so nothing here can go stale against it. */
+function restartUndo(){
+  try{
+    const u=STATE._restartUndo;
+    if(!u||typeof u!=='object'||typeof u.at!=='number'||!u.prev)return null;
+    if((Date.now()-u.at)>UNDO_DAYS*86400000)return null;
+    const i=archivedRuns().findIndex(r=>r&&r.rid===u.rid);
+    return i<0?null:{at:u.at,i,prev:u.prev};
+  }catch(e){return null;}
+}
+function _posText(ptr){const q=posOf(Math.max(0,Math.min(+ptr||0,SESSIONS_PER_CYCLE*TOTAL_CYCLES-1)));
+  return 'Week '+(q.cycle*WEEKS_PER_CYCLE+q.week)+', Day '+(q.dayInWeek+1);}
+function _dateText(ms){try{return new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});}catch(e){return localISO(new Date(ms));}}
+/* Puts the old run back where it was. Workouts logged since the restart are not
+   thrown away: they become an earlier run of their own. */
+function undoRestart(){
+  const u=restartUndo();
+  if(!u){toast('Nothing to undo');return;}
+  const since=Object.values(STATE.logs||{}).filter(l=>l&&l.done).length;
+  if(!confirm('Undo the restart and go back to '+_posText(u.prev.progressPtr)+'?'
+    +(since?' The '+plural(since,'workout')+' you have done since the restart '+(since===1?'stays':'stay')+' in your history as an earlier run.':'')))return;
+  const run=STATE.runs[u.i];
+  STATE.runs.splice(u.i,1);
+  /* A carried baseline is the test of the run being put back, so it is not
+     archived beside it. */
+  if(STATE.baseline&&STATE.baseline.carried===true)STATE.baseline=null;
+  _archiveRun();
+  STATE.logs=run.logs||{};STATE.baseline=run.baseline||null;STATE.reassess=run.reassess||{};
+  const p=JSON.parse(JSON.stringify(u.prev));
+  ['progressPtr','weekFeel','swaps','adapt','exAdapt','exProg'].forEach(k=>{if(p[k]!==undefined)STATE[k]=p[k];});
+  TRANSIENT_KEYS.forEach(k=>{delete STATE[k];});
+  try{_lastSessionClock=null;}catch(e){}
+  delete STATE._restartUndo;
+  normalizeState();
+  save();go('today');toast('Restart undone — back to '+_posText(STATE.progressPtr),3200);
+}
+/* On Today from the restart until the first set of the new run, for a week. */
+function restartNoteHTML(){
+  try{
+    const u=restartUndo();
+    if(!u||STATE.progressPtr!==0||Object.keys(STATE.logs||{}).length||(Date.now()-u.at)>7*86400000)return '';
+    return `<div class="note ok" data-restart-note style="margin:0 0 12px"><b>You are back at Week 1, Day 1.</b> Nothing is marked as done. Your profile, goals, food, photos and measurements are as you left them, and your past workouts are under <b>Progress ▸ Strength</b> as an earlier run.
+      <button class="btn sm ghost" style="width:auto;margin-top:8px" onclick="undoRestart()">↩ Undo the restart</button></div>`;
+  }catch(e){return '';}
+}
+/* The choice, with what stays and what starts over in plain sight before a tap
+   can do anything. */
+function openRestart(){
+  const done=Object.values(STATE.logs||{}).filter(l=>l&&l.done).length;
+  const atStart=!(STATE.progressPtr>0)&&!Object.keys(STATE.logs||{}).length;
+  const ms=(STATE.measurements||[]).length,ph=(STATE.photos||[]).length;
+  const keepBtn=!!(STATE.baseline&&STATE.baseline.maxes)&&!atStart;
+  openSheet(`<h3>↺ Restart workouts from Day 1</h3>
+    <p class="muted sm" style="margin:2px 0 12px">${atStart?'You are already at <b>Week 1, Day 1</b>, with nothing marked as done.':`You are at <b>${_posText(STATE.progressPtr)}</b>, with <b>${plural(done,'workout')}</b> done in this run.`}</p>
+    <div class="section-label" style="margin-top:0">Starts over</div>
+    <div class="card pad"><ul class="cuelist" style="margin:0">
+      <li>The program goes back to <b>Week 1, Day 1</b></li>
+      <li>Every day and week in the program is unticked</li>
+    </ul></div>
+    <div class="section-label">Stays as it is</div>
+    <div class="card pad"><ul class="cuelist" style="margin:0">
+      <li>Your profile and goals</li>
+      <li>Your food log and food settings</li>
+      <li>${ms?plural(ms,'body measurement'):'Body measurements'} and ${ph?plural(ph,'progress photo'):'progress photos'}</li>
+      <li>${done?'Your '+plural(done,'past workout')+', kept':'Past workouts, kept'} in your history as an earlier run</li>
+      <li>Personal bests, badges and app settings</li>
+    </ul></div>
+    ${keepBtn?`<button class="btn primary" style="margin-top:14px" data-restart="keep" onclick="closeSheet();doRestart(true)">Restart and keep my numbers</button>
+    <div class="tiny muted" style="margin:6px 3px 0">Day 1 is ready straight away, built from your current strength numbers.</div>`:''}
+    ${STATE.baseline||!atStart?`<button class="btn ${keepBtn?'ghost':'primary'}" style="margin-top:12px" data-restart="retest" onclick="closeSheet();doRestart(false)">Restart and take the test again</button>
+    <div class="tiny muted" style="margin:6px 3px 0">You start with the ${TESTS.length} baseline tests, and Day 1 is built from the new results.</div>`:''}
+    <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Cancel</button>
+    <div class="tiny muted" style="margin-top:10px">You can undo a restart for ${UNDO_DAYS} days, in Settings.</div>`);
 }
 
 /* Pick a strong representative photo for the session's hero card. */
@@ -16950,7 +17086,7 @@ function renderProgram(){
   // overall progress
   const totalS=SESSIONS_PER_CYCLE*TOTAL_CYCLES;const done=Math.min(STATE.progressPtr,totalS);
   h+=`<div class="card pad"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Program progress</b><span class="muted sm">${done}/${totalS} sessions</span></div><div class="pbar"><i style="width:${done/totalS*100}%"></i></div>
-    <div class="tiny muted" style="margin-top:8px">Block ${viewCycle+1} of ${TOTAL_CYCLES} · <b style="color:var(--fire-l)">${phaseName}</b> · re-test after each block keeps you progressing</div></div>`;
+    <div class="tiny muted" style="margin-top:8px">Block ${viewCycle+1} of ${TOTAL_CYCLES} · <b style="color:var(--fire-l)">${phaseName}</b> · re-test after each block keeps you progressing</div>${STATE.progressPtr>0||Object.keys(STATE.logs||{}).length?`<button class="btn ghost sm" style="width:100%;margin-top:10px" onclick="openRestart()">↺ Restart workouts from Day 1</button>`:''}</div>`;
   // week-by-week for current cycle
   for(let wk=1;wk<=WEEKS_PER_CYCLE;wk++){
     const wkNum=viewCycle*WEEKS_PER_CYCLE+wk;
@@ -17108,7 +17244,7 @@ function _renderProgressPaint(){
   h+=`<div class="card pad">
     <div class="row" style="justify-content:space-between"><b>Last 28 days</b><span class="tiny muted">${last28Count()} trained</span></div>
     ${heatmapHTML()}
-    <div class="row" style="justify-content:space-between;margin-top:10px"><span class="tiny muted">🔥 trained · ▫️ rest</span><span class="tiny muted">Training load <b style="color:${loadIndexPct()>=0?'var(--green)':'var(--muted)'}">${loadIndexPct()>=0?'+':''}${loadIndexPct()}%</b> vs start</span></div>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><span class="tiny muted">🔥 trained · ▫️ rest${heatmapHTML().includes('on prev')?' · dashed = earlier run':''}</span><span class="tiny muted">Training load <b style="color:${loadIndexPct()>=0?'var(--green)':'var(--muted)'}">${loadIndexPct()>=0?'+':''}${loadIndexPct()}%</b> vs start</span></div>
   </div>`;
   }
   if(P==='body'){
@@ -18177,7 +18313,7 @@ async function checkStoragePersist(){
 function _lsBytes(k){try{const v=localStorage.getItem(k);return v?v.length*2:0;}catch(e){return 0;}}
 function fmtBytes(b){if(!(b>0))return '0 KB';if(b<1024*1024)return Math.max(1,Math.round(b/1024))+' KB';return (Math.round(b/1024/1024*10)/10)+' MB';}
 function storageUsage(){
-  const data=_lsBytes(STORE_KEY),snaps=_lsBytes(PREIMPORT_KEY)+_lsBytes(CROSSTAB_KEY);
+  const data=_lsBytes(STORE_KEY),snaps=_lsBytes(PREIMPORT_KEY)+_lsBytes(CROSSTAB_KEY)+_lsBytes(ERASED_KEY);
   let all=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);all+=((k||'').length+(localStorage.getItem(k)||'').length)*2;}}catch(e){}
   const LS_BUDGET=5*1024*1024;
   return {data,snaps,all,pct:Math.round(all/LS_BUDGET*100),photos:Array.isArray(STATE.photos)?STATE.photos.length:0};
@@ -22270,9 +22406,22 @@ function trainedDaysSet(){
   return s;
 }
 function last28Count(){const set=trainedDaysSet();let n=0;const t=new Date();for(let i=0;i<28;i++){const d=new Date(t);d.setDate(d.getDate()-i);if(set.has(localISO(d)))n++;}return n;}
+/* v553: days trained ONLY in a run that has been restarted. They were really
+   trained, so they stay on the calendar and in every count — drawn as an
+   outline, so a restarted program does not look part-finished. */
+function earlierRunDays(){
+  const out=new Set();
+  try{
+    archivedRuns().forEach(r=>Object.values((r&&r.logs)||{}).forEach(l=>{if(l&&l.done&&l.completedAt)out.add(l.completedAt);}));
+    if(!out.size)return out;
+    Object.values(STATE.logs||{}).forEach(l=>{if(l&&l.done&&l.completedAt)out.delete(l.completedAt);});
+    Object.keys(STATE.quickLog||{}).forEach(d=>out.delete(d));
+  }catch(e){}
+  return out;
+}
 function heatmapHTML(){
-  const trained=trainedDaysSet();const rest=STATE.restDays||{};const t=new Date();let cells='';
-  for(let i=27;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);const iso=localISO(d);const cls=trained.has(iso)?'on':(rest[iso]?'rest':'');cells+=`<div class="hm ${cls}" title="${iso}"></div>`;}
+  const trained=trainedDaysSet(),earlier=earlierRunDays();const rest=STATE.restDays||{};const t=new Date();let cells='';
+  for(let i=27;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);const iso=localISO(d);const cls=trained.has(iso)?(earlier.has(iso)?'on prev':'on'):(rest[iso]?'rest':'');cells+=`<div class="hm ${cls}" title="${iso}"></div>`;}
   return `<div class="hmgrid">${cells}</div>`;
 }
 function waistGoalHTML(){
@@ -22457,7 +22606,8 @@ function assessSeries(){
      precedes its own block's re-tests, so the list is chronological by
      construction — and a record whose junk date the boot repair dropped has no
      key to sort on, which a date sort would silently put first. */
-  const _push=r=>{if(testedRecord(r))list.push({date:r.date,maxes:r.maxes,subs:r.subs});};
+  /* v553: a baseline a restart CARRIED over is the archived run's own test. */
+  const _push=r=>{if(testedRecord(r)&&!(r.carried===true&&list.length))list.push({date:r.date,maxes:r.maxes,subs:r.subs});};
   (Array.isArray(STATE.runs)?STATE.runs:[]).forEach(run=>{
     if(!run||typeof run!=='object')return;
     _push(run.baseline);
@@ -22473,12 +22623,16 @@ function assessSeries(){
   /* THE LIVE ARM ASKS THE SAME QUESTION AS THE ARCHIVED ONE. This pushed on
      `maxes` alone, so the two were not symmetric: an archived estimated
      baseline was filtered and the live one was drawn. */
-  if(testedRecord(STATE.baseline))list.push({date:STATE.baseline.date,maxes:STATE.baseline.maxes,subs:STATE.baseline.subs});
+  _push(STATE.baseline);
   /* skipReassess() carries the previous block's maxes forward stamped with
      today's date and flagged deferred. Plotting those drew a dead-flat strength
      trend from tests that never happened — which reads as a plateau, which is
      exactly the signal that makes someone abandon a program that was working. */
   Object.keys(STATE.reassess||{}).map(Number).sort((a,b)=>a-b).forEach(k=>{const r=STATE.reassess[k];if(isRealRetest(r))list.push({date:r.date,maxes:r.maxes,subs:r.subs});});
+  /* v553: undoing a restart archives a NEWER run than the one put back, so the
+     walk above is no longer always in date order. Sorted only when every
+     record has a real date: a missing one has no place to be sorted to. */
+  if(list.length>1&&list.every(x=>isDateISO(x.date)))list.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   return list;
 }
 function strengthTrendHTML(){
@@ -27172,6 +27326,21 @@ function sessionStats(p,full){
   estSec+=flowSecs(warmupFlow())+flowSecs(cooldownFlow()); // the flows the athlete really runs
   return {sess,items,exDone,exTotal:items.length,setsDone,setsRx,totalReps,totalHold,estMin:Math.max(1,Math.round(estSec/60))};
 }
+/* v553: the workouts of a restarted program, listed under their own heading.
+   Read-only, from what each row recorded — nothing is rebuilt, because the
+   engine now describes a different run. */
+const EARLIER_ROWS=60;
+function earlierRunsHTML(){
+  return archivedRuns().slice().reverse().map(r=>{
+    const L=(r&&r.logs)||{};
+    const ps=Object.keys(L).map(Number).filter(p=>Number.isInteger(p)&&p>=0&&p<SESSIONS_PER_CYCLE*TOTAL_CYCLES&&L[p]&&L[p].done).sort((a,b)=>b-a);
+    if(!ps.length)return '';
+    return `<details class="card pad" data-earlier-run style="margin-top:8px"><summary style="cursor:pointer"><b>Earlier run</b> <span class="tiny muted">· ${plural(ps.length,'workout')}${isDateISO(r.endedAt)?' · ended '+_ve(r.endedAt):''}</span></summary>
+      ${ps.slice(0,EARLIER_ROWS).map(p=>{const l=L[p],pos=posOf(p);const n=Object.values((l.ex&&typeof l.ex==='object')?l.ex:{}).filter(e=>e&&e.done===true).length;
+        return `<div class="kv"><span><b>${pos.session.name}</b><div class="tiny muted">Wk ${pos.cycle*WEEKS_PER_CYCLE+pos.week}, day ${pos.dayInWeek+1} · ${_ve(l.completedAt||l.date||'')}${n?' · '+plural(n,'move')+' done':''}${l.note?' · 📝 '+_ve(l.note):''}</div></span></div>`;}).join('')}
+      ${ps.length>EARLIER_ROWS?`<div class="tiny muted" style="margin-top:6px">And ${ps.length-EARLIER_ROWS} more before these.</div>`:''}</details>`;
+  }).join('');
+}
 function sessionHistoryHTML(){
   /* This block only. The rows are keyed by progressPtr and rendered through
      posOf()/sessionStats(), both of which describe the CURRENT run — an
@@ -27180,9 +27349,9 @@ function sessionHistoryHTML(){
      are summarised below rather than silently vanishing. */
   const entries=Object.keys(STATE.logs).map(Number).filter(p=>STATE.logs[p]&&STATE.logs[p].done).sort((a,b)=>b-a);
   const prior=archivedRuns().reduce((n,r)=>n+(+r.sessions||0),0);
-  const priorNote=prior>0?`<div class="tiny muted" style="margin:8px 3px 0">Earlier blocks: <b>${prior}</b> session${prior===1?'':'s'} — still counted in your lifetime totals, streak and badges.</div>`:'';
+  const priorNote=prior>0?`${earlierRunsHTML()}<div class="tiny muted" style="margin:8px 3px 0">Earlier runs: <b>${prior}</b> session${prior===1?'':'s'} — not ticked in your current program, and still counted in your lifetime totals, streak and badges.</div>`:'';
   if(!entries.length)return prior>0?`<div class="section-label">Workout history</div>${priorNote}`:'';
-  let h=`<div class="section-label">Workout history · ${entries.length}${prior>0?' this block':''}</div><div class="card">`;
+  let h=`<div class="section-label">Workout history · ${entries.length}${prior>0?' in this run':''}</div><div class="card">`;
   entries.slice(0,25).forEach(p=>{
     const l=STATE.logs[p];const pos=posOf(p);const s=pos.session;const wk=(pos.cycle*WEEKS_PER_CYCLE)+pos.week;
     const feel=l.feel==='easy'?'😎':(l.feel==='hard'?'🥵':'💪');
@@ -27362,6 +27531,15 @@ function renderGuide(){
     <p class="sm muted" style="margin-top:0">Your answers from the setup quiz — sex, size, goal, focus areas, injuries, equipment and more. Update them any time. When you save, the app shows what each change did to your sessions. <b>Your progress and history are kept.</b></p>
     <button class="btn primary" onclick="openProfileEdit()">✎ Edit my profile &amp; goals</button>
   </div>`;
+  /* v553: going back to Week 1 used to mean "Reset all data", which erased the
+     athlete. The restart has its own card, near the top and away from it. */
+  {const _ru=restartUndo();
+  h+=`<div class="section-label">Workout program</div><div class="card pad" data-restart-card>
+    <p class="sm muted" style="margin-top:0">${STATE.progressPtr>=SESSIONS_PER_CYCLE*TOTAL_CYCLES?'You have finished the program.':`You are at <b>${_posText(STATE.progressPtr)}</b>.`} Restarting takes you back to Week 1, Day 1 with nothing marked as done. <b>Your profile, goals, food, photos and measurements are kept.</b></p>
+    <button class="btn ghost" onclick="openRestart()">↺ Restart workouts from Day 1</button>
+    ${_ru?`<button class="btn ghost sm" style="width:100%;margin-top:8px" data-undo-restart onclick="undoRestart()">↩ Undo the restart of ${_ve(_dateText(_ru.at))}</button>
+    <div class="tiny muted" style="margin-top:6px">Takes you back to ${_posText(_ru.prev.progressPtr)}. Available until ${_ve(_dateText(_ru.at+UNDO_DAYS*86400000))}.</div>`:''}
+  </div>`;}
   // results guidance
   /* THE HEADING PROMISED A DATE THE CARD BELOW IT DENIES. Four lines under
    "See results in 6 weeks" the same card says, in bold, "neither is a
@@ -27530,7 +27708,9 @@ h+=`<div class="section-label">What changes, and when</div>
     ${(STATE.photos||[]).length?`<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="savePhotoFiles()">🖼️ Save my ${(STATE.photos||[]).length} progress photo${(STATE.photos||[]).length===1?'':'s'} as pictures</button>
     <p class="tiny muted" style="margin:6px 0 0">Downloads them as image files you keep — separate from the backup, so a reset cannot take them with it.</p>`:''}
     <div class="divider"></div>
-    <button class="btn ghost sm" style="width:100%;color:var(--pink)" onclick="hardReset()">Reset all data</button>
+    ${eraseUndoNoteHTML()}
+    <p class="tiny muted" style="margin:0 0 8px">Only want to begin the workouts again? Use <b>Restart workouts from Day 1</b> at the top of this screen. The button below erases everything, your profile and goals included.</p>
+    <button class="btn ghost sm" style="width:100%;color:var(--pink)" onclick="openErase()">Reset all data (erase everything)</button>
   </div>`;
   h+=`<div class="section-label">About</div><div class="card pad">
     <div class="row" style="justify-content:space-between;padding:2px 0"><span>App version</span><span style="font-weight:800">v${APP_VERSION}</span></div>
@@ -27786,7 +27966,10 @@ const TRANSIENT_KEYS=['_undo','_plResume','_dataRepaired','_backupNudgeDismissed
    04 caught them on that list within one run: a key the next save writes back is
    not one a restart can drop. */
 const META_KEYS=['_base','_rev'];
-const BACKUP_STRIP=TRANSIENT_KEYS.concat(META_KEYS);
+/* v553: _restartUndo is this device's way back from a restart. The old run is in
+   STATE.runs and travels; the offer to undo it does not. It is NOT transient:
+   doRestart() clears that list and then writes this. */
+const BACKUP_STRIP=TRANSIENT_KEYS.concat(META_KEYS,['_restartUndo']);
 /* The backup file's CONTENT, in one place, so the download and the share
    sheet cannot write two different files (v526). */
 async function buildBackup(){
@@ -28101,15 +28284,161 @@ function undoImport(){
     render();
   }catch(e){toast('Could not restore');}
 }
-function hardReset(){
-  if(!confirm('Erase your workout, food and profile data and start over? Your saved API keys stay on this device. This cannot be undone.'))return;
-  if(!confirm('Are you absolutely sure? Consider exporting a backup first.'))return;
+/* ===================== ERASE EVERYTHING, WITH A WAY BACK (v553) =====================
+   An athlete who wanted Week 1 again tapped "Reset all data" and lost their
+   profile, goals and photos, with no way back. The erase now waits for a typed
+   word, and it leaves ONE copy on the phone for UNDO_DAYS.
+
+   The two reasons it left none before still hold, and are met here: the copy
+   never carries an API key, and no sentence says "cannot be undone" while it
+   exists. It can be deleted for good at any time, photos included. */
+function writeEraseCopy(){
+  /* A second erase of an app that was never set up again must not replace the
+     copy that matters with an empty one. */
+  if(!STATE.onboarded&&!Object.keys(STATE.logs||{}).length&&hasEraseCopy())return true;
+  let str='';
+  try{
+    const c=JSON.parse(JSON.stringify(STATE));
+    if(c.settings){delete c.settings.azureKey;delete c.settings.foodAiKey;}
+    TRANSIENT_KEYS.concat(META_KEYS).forEach(k=>{delete c[k];});
+    str='{"at":'+Date.now()+',"state":'+JSON.stringify(c)+'}';
+  }catch(e){return false;}
+  const put=()=>{try{localStorage.setItem(ERASED_KEY,str);return true;}catch(e){return false;}};
+  if(put())return true;
+  /* Full: the erase drops the other two snapshots anyway, so their room is
+     tried before giving up — and they are put back if it is not enough. */
+  const old=[PREIMPORT_KEY,CROSSTAB_KEY].map(k=>{let v=null;try{v=localStorage.getItem(k);localStorage.removeItem(k);}catch(e){}return [k,v];});
+  if(put())return true;
+  old.forEach(([k,v])=>{if(v!==null)try{localStorage.setItem(k,v);}catch(e){}});
+  return false;
+}
+/* When the copy was made, or null when there is none or its time is up. */
+function eraseCopyAt(){
+  try{
+    const m=/^\{"at":(\d{10,16}),"state":\{/.exec(localStorage.getItem(ERASED_KEY)||'');
+    if(!m)return null;
+    return (Date.now()-(+m[1]))>UNDO_DAYS*86400000?null:+m[1];
+  }catch(e){return null;}
+}
+function hasEraseCopy(){return eraseCopyAt()!==null;}
+function eraseCopyPhotoIds(){
+  try{const p=_jsonSafe(localStorage.getItem(ERASED_KEY)||'null');
+    return ((p&&p.state&&Array.isArray(p.state.photos))?p.state.photos:[]).map(x=>x&&x.id).filter(Boolean).map(String);
+  }catch(e){return [];}
+}
+/* Deletes the copy and the pictures ONLY it still names. */
+function dropEraseCopy(){
+  const ids=eraseCopyPhotoIds();
+  try{localStorage.removeItem(ERASED_KEY);}catch(e){}
+  const keep=new Set(((STATE.photos||[]).map(x=>x&&x.id).filter(Boolean).map(String)).concat(_snapshotPhotoIds()));
+  ids.forEach(id=>{if(!keep.has(id)){idbDel('ph_'+id);idbDel('pht_'+id);}});
+}
+/* Run at boot: the screen says the copy goes the next time the app opens. */
+function sweepEraseCopy(){
+  try{if(localStorage.getItem(ERASED_KEY)!==null&&!hasEraseCopy())dropEraseCopy();}catch(e){}
+}
+function deleteEraseCopyForGood(){
+  if(!confirm('Delete the undo copy for good? Everything you erased, photos included, is then gone from this phone and cannot be brought back.'))return;
+  dropEraseCopy();
+  document.querySelectorAll('[data-erase-undo]').forEach(el=>el.remove());
+  toast('The undo copy is deleted');
+}
+function undoErase(){
+  if(!hasEraseCopy()){toast('Nothing to bring back');return;}
+  const at=eraseCopyAt();
+  /* Only an app that has been used since has anything to lose here. */
+  const used=STATE.onboarded||Object.keys(STATE.logs||{}).length>0;
+  if(used&&!confirm('Bring back everything from before the erase on '+_dateText(at)+'? It replaces what is in the app now, including anything you have entered or restored since then.'))return;
+  let raw=null;
+  try{
+    raw=localStorage.getItem(ERASED_KEY);
+    const p=_jsonSafe(raw).state;
+    if(!p||typeof p!=='object'||Array.isArray(p))throw new Error('bad copy');
+    const _dev=STATE;
+    STATE=p;
+    const before=JSON.stringify(STATE),on=!!STATE.onboarded;
+    normalizeState();
+    keepDeviceCredsExact(_dev);
+    flagRepairs(before,on);
+    clearTabScratch();
+    OB_EDIT=false;OB_HOST=null;obClear();
+    /* The copy goes first so its room is free for the state it held, and comes
+       back if that write still fails. */
+    try{localStorage.removeItem(ERASED_KEY);}catch(e){}
+    save();
+    if(!_lsOk){try{localStorage.setItem(ERASED_KEY,raw);}catch(e){}}
+    prunePhotoBlobs((STATE.photos||[]).map(x=>x&&x.id).filter(Boolean));
+    applyTheme();go('today');
+    toast('Everything is back',3200);
+  }catch(e){toast('Could not bring it back');}
+}
+function eraseUndoNoteHTML(){
+  const at=eraseCopyAt();if(at===null)return '';
+  return `<div class="note info" data-erase-undo style="margin:0 0 12px"><b>You erased everything on ${_ve(_dateText(at))}.</b> A copy is still on this phone, so you can undo that until ${_ve(_dateText(at+UNDO_DAYS*86400000))}. After that it is deleted the next time the app opens.
+    <button class="btn sm primary" style="width:100%;margin-top:10px" onclick="undoErase()">↩ Bring everything back</button>
+    <button class="btn sm ghost" style="width:100%;margin-top:8px" onclick="deleteEraseCopyForGood()">Delete the copy for good</button></div>`;
+}
+const ERASE_WORD='ERASE';
+let _eraseNoUndo=false;   // set once this phone has refused the copy, and said so
+function openErase(){
+  _eraseNoUndo=false;
+  const P=STATE.profile||{},done=sessionsDoneCount(),ms=(STATE.measurements||[]).length,ph=(STATE.photos||[]).length;
+  const days=Object.keys((STATE.nutrition&&STATE.nutrition.days)||{}).length;
+  const keys=!!(STATE.settings&&(STATE.settings.azureKey||STATE.settings.foodAiKey));
+  openSheet(`<h3>Erase everything</h3>
+    <div class="note info" style="margin:6px 0 12px"><b>Only want to begin the workouts again?</b> You do not need this. A restart keeps everything below.
+      <button class="btn sm primary" style="width:100%;margin-top:10px" onclick="openRestart()">↺ Restart workouts from Day 1</button></div>
+    <div class="section-label" style="margin-top:0">This erases</div>
+    <div class="card pad"><ul class="cuelist" style="margin:0">
+      <li>Your profile and goals${athleteName()?' ('+_ve(athleteName())+')':''}</li>
+      <li>Your program and ${done?'all '+plural(done,'workout'):'every workout'} in your history</li>
+      <li>Your food log${days?' ('+plural(days,'day')+')':''} and food settings</li>
+      <li>${ms?plural(ms,'body measurement'):'Body measurements'} and ${ph?plural(ph,'progress photo'):'progress photos'}</li>
+      <li>Personal bests, badges and app settings</li>
+    </ul></div>
+    ${keys?`<div class="tiny muted" style="margin:8px 3px 0">Your saved API keys stay on this device.</div>`:''}
+    <div class="section-label">Save a backup first</div>
+    <button class="btn ghost sm" style="width:100%" onclick="shareBackup()">☁ Save to Google Drive or another app</button>
+    <button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="exportData()">⬇ Download backup</button>
+    <div class="note warn" id="eraseNote" style="margin:14px 0 10px">A copy stays on this phone for <b>${UNDO_DAYS} days</b>, photos included, so you can undo this. Until then anyone using this phone could bring it back. You can delete the copy sooner in Settings.${hasEraseCopy()&&STATE.onboarded?' It replaces the copy from your last erase.':''}</div>
+    <div class="field" style="margin:0"><label for="eraseWord">Type ${ERASE_WORD} to confirm</label>
+      <input id="eraseWord" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="eraseWordCheck()"></div>
+    <button class="btn" id="eraseGo" style="margin-top:10px;color:var(--pink)" disabled onclick="eraseConfirmed()">Erase everything</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Cancel</button>`);
+}
+function _eraseTyped(){const el=$('#eraseWord');return !!el&&el.value.trim().toUpperCase()===ERASE_WORD;}
+function eraseWordCheck(){const b=$('#eraseGo');if(b)b.disabled=!_eraseTyped();}
+/* The word is read again here: the button being live is not the confirmation. */
+function eraseConfirmed(){
+  if(!_eraseTyped())return;
+  if(hardReset(_eraseNoUndo?{noUndo:true}:undefined)){
+    closeSheet();
+    toast(_eraseNoUndo?'Everything is erased':'Everything is erased. You can undo it for '+UNDO_DAYS+' days',4200);
+    return;
+  }
+  /* Nothing has been erased. The promise above it is no longer true, so it is
+     replaced, and the word has to be typed again under the new one. */
+  _eraseNoUndo=true;
+  const n=$('#eraseNote'),w=$('#eraseWord'),b=$('#eraseGo');
+  if(n)n.innerHTML='<b>Nothing has been erased yet.</b> This phone is out of storage, so no undo copy could be made. If you go on, there is <b>no way back</b> except a backup you have saved yourself.';
+  if(w)w.value='';
+  if(b){b.textContent='Erase everything with no undo';b.disabled=true;}
+}
+/* The erase itself. Asks nothing — eraseConfirmed() is the only door to it on
+   screen. Returns false, having changed nothing, when no undo copy could be
+   written and the caller has not said to go on without one. */
+function hardReset(opts){
+  const noUndo=!!(opts&&opts.noUndo);
+  if(noUndo){try{localStorage.removeItem(ERASED_KEY);}catch(e){}}
+  else if(!writeEraseCopy())return false;
   // Progress photos are stored as separate IndexedDB blobs, not inside STATE —
   // clearing STATE alone left every image on the device after an "erase ALL".
-  prunePhotoBlobs([],{snapshots:false});   // every ph_* blob, including ones no row points at
+  // Every ph_* blob goes, including ones no row points at — except the pictures
+  // the undo copy names, which go with it (dropEraseCopy).
+  prunePhotoBlobs(noUndo?[]:eraseCopyPhotoIds(),{snapshots:false});
   /* The pre-import snapshot is a COMPLETE copy of STATE, and unlike a backup
      file it is not stripped — it carries azureKey and foodAiKey in plain text.
-     Leaving it behind made "This cannot be undone" false in the worst possible
+     Leaving it behind made the old "This cannot be undone" false in the worst possible
      way: the Undo button was still offered on the freshly-erased app and handed
      the whole account, credentials included, back to whoever tapped it. This is
      still true and still applies here — the snapshot is erased below regardless
@@ -28139,7 +28468,9 @@ function hardReset(){
   const _dev=STATE;
   STATE=DEFAULT_STATE();normalizeState();
   carryDeviceCreds(_dev);
+  OB_EDIT=false;OB_HOST=null;obClear();   // the wizard is built once, so it is rebuilt with the way back on it
   save();applyTheme();go('today');
+  return true;
 }
 
 /* ===================== FULL-SCREEN OVERLAYS ARE DIALOGS (v547) =====================
@@ -28514,6 +28845,12 @@ function normalizeState(){
      break every lifetime counter at once — they all fold this in beside the
      live logs, so it is exactly the shape that must never be trusted raw. */
   if(!Array.isArray(STATE.runs))STATE.runs=[];
+  /* v553: the way back from a restart. Out of shape, there is none. Its fields
+     are repaired by this same function when undoRestart() puts them back. */
+  if(STATE._restartUndo!==undefined){
+    const u=STATE._restartUndo,q=u&&typeof u==='object'&&u.prev;
+    if(!(q&&typeof q==='object'&&!Array.isArray(q)&&typeof u.at==='number'&&isFinite(u.at)&&typeof u.rid==='string'&&Number.isInteger(q.progressPtr)&&q.progressPtr>=0))delete STATE._restartUndo;
+  }
   /* Resistance history. These rows are the only record that a weights session
      happened, so a bad ROW is dropped and a bad FIELD inside a good row is
      nulled rather than costing the whole entry. */
@@ -30374,6 +30711,7 @@ async function boot(){
      A value that was PRESENT and is now different, or gone, is a real repair
      and still says so. */
   if(flagRepairs(_beforeNorm,_wasOnboarded).changed)save();
+  sweepEraseCopy();   // v553
   // request durable storage so an installed PWA keeps data
   checkStoragePersist();
   /* Android focuses an already-running PWA and navigates it, which is a

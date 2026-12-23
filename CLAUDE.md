@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 29 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 30 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23582,7 +23582,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 29 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 30 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24651,3 +24651,36 @@ sparkle and no backdrop had to be extended.
 - The camera was pulled back so the hand past his head stays inside the
   player's ROUND window. Check the corners of the circle, not of the square.
 - The clip belongs to `deadbug` alone. Suite 01 pins it.
+
+## Going back to Week 1 is not erasing the athlete (v553)
+
+An athlete who wanted to start the program again found one button that sounded
+like it ("Reset all data"), and it erased the profile, goals and photos too, with
+no way back. `restartProgram()` already did what they wanted, on the
+finished-program screen only. Suite 30 covers all of this.
+
+- **Restart workouts from Day 1** (`openRestart()` -> `doRestart(keep)`) is in
+  its own card near the top of Settings, and on Program once there is something
+  to restart. `keep` carries the newest real test (`carriedBaseline()`, marked
+  `carried` so the strength chart does not draw it twice) AND the tuning
+  measured against it; without it both clear and the baseline is taken again.
+  `exProg.key` points into the old run, so it is dropped.
+- **Undo a restart** needs no second copy: the old run is in `STATE.runs`, found
+  by `rid`, and `STATE._restartUndo` holds only the small fields. Workouts done
+  since become an earlier run. That can archive a NEWER run than the live one,
+  so `assessSeries()` now sorts, and only when every record has a date.
+- **"Done" is per run, "trained" is for life.** The grid, the bar, Today and the
+  session list read `STATE.logs`; the heatmap, streak and totals span the
+  archive. After a restart the heatmap draws archived-only days as an outline
+  (`.hm.prev`) and the history lists them under "Earlier run".
+- **The erase waits for a typed word** (`openErase()` -> `eraseConfirmed()` ->
+  `hardReset()`), and leaves ONE copy for 30 days in `ERASED_KEY`, keys
+  stripped, with its photographs kept in IndexedDB. The offer is on the welcome
+  screen and in Settings, beside "Delete the copy for good". `sweepEraseCopy()`
+  deletes an expired copy at boot. An app that was never set up again cannot
+  overwrite it. With no room for the copy nothing is erased until the athlete
+  types the word again under a sentence saying there is no way back.
+- `hardReset()` asks nothing and returns false when it changed nothing. Keep it
+  off every `onclick`.
+- `privacy.html` still names "Reset all data" as the way to delete everything.
+  The button keeps that name; the 30-day copy is not described there yet.

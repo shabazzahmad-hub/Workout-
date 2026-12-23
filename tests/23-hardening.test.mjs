@@ -249,7 +249,11 @@ export default async function () {
      made in the SAME round rather than found in old code. */
   {
     const r = await page.evaluate(() => {
-      return { src: hardReset.toString() };
+      const kept = STATE.settings.foodAiKey; STATE.settings.foodAiKey = 'K';
+      openErase();                       // v553: the promise lives on the erase sheet
+      const src = document.querySelector('#sheet').innerText;
+      closeSheet(); STATE.settings.foodAiKey = kept;
+      return { src };
     });
     t.ok('the confirm text no longer promises ALL data is erased',
       !/erase all your data/i.test(r.src), r.src.slice(0, 200));
