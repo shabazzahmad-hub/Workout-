@@ -82,6 +82,9 @@ export default async function run() {
   }
 
   /* ---- rest previews what is coming, not what just finished ------------- */
+  /* The next movement comes from the generated session, so it may or may not have
+     a clip: what the ring must show is that movement's OWN art, clip or photo. */
+  await page.evaluate(() => { window.__art = k => k && (EX[k].vid || EX[k].img); });
   {
     const r = await page.evaluate(async () => {
       const cur = plCur().exId;
@@ -91,7 +94,7 @@ export default async function run() {
       const el = document.querySelector('.pl-ringmedia img,.pl-ringmedia video');
       const body = document.querySelector('#plBody');
       const m = document.querySelector('.pl-ringmedia').getBoundingClientRect();
-      return { shown: el && el.getAttribute('src'), curImg: EX[cur].img, nextImg: nextId && EX[nextId].img,
+      return { shown: el && el.getAttribute('src'), curImg: __art(cur), nextImg: __art(nextId),
         overflow: body.scrollHeight - body.clientHeight,
         media: Math.round(m.width), pct: Math.round(m.height / body.clientHeight * 100),
         name: document.querySelector('.pl-name').textContent.trim(),
@@ -112,7 +115,7 @@ export default async function run() {
       plClear(); plEnterRest(30, 'set');
       await new Promise(z => setTimeout(z, 400));
       const el = document.querySelector('.pl-ringmedia img,.pl-ringmedia video');
-      return { shown: el && el.getAttribute('src'), curImg: EX[plCur().exId].img,
+      return { shown: el && el.getAttribute('src'), curImg: __art(plCur().exId),
         name: document.querySelector('.pl-name').textContent.trim(), curName: EX[plCur().exId].name };
     });
     t.eq('a rest between sets keeps showing the movement you are on', r.shown, r.curImg);
