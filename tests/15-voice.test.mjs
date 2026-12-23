@@ -1066,7 +1066,10 @@ export default async function run() {
         stop(){ this._on=false; if(this.onend) this.onend(); } abort(){ this.stop(); } }
       window.SpeechRecognition = F;
       STATE.settings.voiceCmd = true; save();
-      openPlayer(); PLAYER.phase = 'rest'; voiceCmdSync();
+      /* plClear() stops the get-ready countdown openPlayer() started. Left
+         running it moved the player on to 'work' five seconds later, where the
+         word is inert and nothing re-arms (v558). */
+      openPlayer(); plClear(); PLAYER.phase = 'rest'; voiceCmdSync();
       return { reason: voiceCmdDownReason(), starts: window.__vr2.starts };
     });
     const on = await install();
@@ -1082,26 +1085,24 @@ export default async function run() {
     await page.waitForFunction(() => navigator.onLine === false, null, { timeout: 5000 });
     const off = await page.evaluate(async () => {
       const before = window.__vr2.starts;
-      /* count every sync from here, so the wait below can see the app's own */
-      window.__vsN = 0; window.__vsOrig = voiceCmdSync;
-      voiceCmdSync = function () { window.__vsN++; return window.__vsOrig.apply(this, arguments); };
       voiceCmdSync(); await new Promise(z => setTimeout(z, 20));
       return { onLine: navigator.onLine, reason: voiceCmdDownReason(),
                newStarts: window.__vr2.starts - before,
                hint: voiceCmdHintHTML(), note: voiceCmdNote(), stillOn: voiceCmdOn() };
     });
-    /* THE APP'S OWN RESTART TIMER IS THE SECOND THING THAT CAN RE-ARM IT. The
-       offline sync above closes the microphone, and onend then schedules one
-       more voiceCmdSync() VOICE_RESTART_MS later. If the phone is back in
-       signal when that fires, the APP re-arms - correctly - and this block's
-       own sync below finds nothing to open. Measured, not re-run: with 450 ms
-       spent online before the sample, the old check fails with exactly the
-       payload a loaded full run printed (vrecBefore true, newStarts 0); with
-       the time spent offline instead, it passes. So the pending restart is
-       waited out WHILE STILL OFFLINE, by counting the app's own call rather
-       than by a duration. */
-    const drained = await page.waitForFunction(() => window.__vsN >= 2, null, { timeout: 5000 }).then(() => true, () => false);
-    await page.evaluate(() => { voiceCmdSync = window.__vsOrig; });
+    /* A RESTART TIMER LEFT BY AN EARLIER BLOCK IS THE SECOND THING THAT CAN
+       RE-ARM IT. onend schedules one voiceCmdSync() VOICE_RESTART_MS later when a
+       restart throws; if the phone is back in signal when that fires, the APP
+       re-arms - correctly - and this block's own sync below finds nothing to
+       open. So any such timer is waited out WHILE STILL OFFLINE.
+       It used to be waited for by counting a second sync, which this block never
+       causes itself: traced on its own, at three CPU speeds, no second call ever
+       comes. The count was always the earlier block's leftover, so a runner slow
+       enough to have fired it already waited five seconds for nothing and failed
+       (the v558 release). Timers of one page fire in order of when they are due, so
+       one set now for longer than VOICE_RESTART_MS comes after every one that
+       was already waiting. */
+    await page.evaluate(() => new Promise(z => setTimeout(z, VOICE_RESTART_MS + 50)));
     await ctx.setOffline(false);
     await page.waitForFunction(() => navigator.onLine === true, null, { timeout: 5000 });
     const back = await page.evaluate(async () => {
@@ -1110,7 +1111,7 @@ export default async function run() {
       const before = window.__vr2.starts, vrecBefore = !!_vrec, guard = !!_plGuard;
       voiceCmdSync(); await new Promise(z => setTimeout(z, 20));
       const out = { reason: voiceCmdDownReason(), newStarts: window.__vr2.starts - before,
-                    vrecBefore, guard, hint: voiceCmdHintHTML() };
+                    vrecBefore, guard, phase: PLAYER && PLAYER.phase, hint: voiceCmdHintHTML() };
       STATE.settings.voiceCmd = false; _vrDown = ''; _vrNetFails = 0;
       voiceCmdStop(); playerQuit(); delete window.SpeechRecognition; save();
       try { plGuardOn(); } catch (e) {}   // each block puts back what it broke
@@ -1123,7 +1124,7 @@ export default async function run() {
     t.ok('the rest screen says it needs a connection', /needs a connection/.test(off.hint), off);
     t.ok('and Settings says the same thing', /needs a connection/.test(off.note), off);
     t.ok('FLOOR: the athlete’s switch is left where they put it', off.stillOn, off);
-    t.ok('guard: the app\'s own pending restart ran while still offline', drained);
+    t.eq('guard: the player is still at rest, where the word can act', back.phase, 'rest');
     t.eq('back in signal it clears itself', back.reason, '');
     t.ok('guard: only this block\'s own sync could have re-armed it',
       back.vrecBefore === false && back.guard === false, JSON.stringify(back));
