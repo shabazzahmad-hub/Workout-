@@ -692,7 +692,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='562';
+const APP_VERSION='563';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -1017,7 +1017,7 @@ const EX = {
     steps:['Lie on your back, knees bent about 90°, feet flat and anchored or held down.','Cross the arms on the chest, or fingertips light at the temples — never laced behind the head.','Curl up in one controlled motion until your torso is upright, elbows past the knees.','Lower under control all the way back until the shoulder blades touch. Repeat.'],
     cues:['Chin off the chest, eyes forward','Drive with the abs, not a neck yank','Lower under control — no crashing down'],
     mistakes:['Pulling on the head with laced hands','Bouncing off the floor for momentum','Half-repping and never reaching upright']},
-  vertcrunch:{name:'Vertical Leg Crunch',region:'anterior',unit:'reps',img:'ex-vertcrunch.jpg',anchor:'lower',repCap:25,hardness:0.95,base:16,rest:40,
+  vertcrunch:{name:'Vertical Leg Crunch',region:'anterior',unit:'reps',img:'ex-vertcrunch.jpg',vid:'ex-vertcrunch.mp4',anchor:'lower',repCap:25,hardness:0.95,base:16,rest:40,
     why:'A crunch with the legs locked straight up. Taking the legs out of the equation stops the hip flexors helping, so the upper abs do all the work — a noticeably harder crunch for the same range.',
     steps:['Lie on your back and raise both legs straight toward the ceiling, ankles crossed.','Press the lower back into the floor and keep the legs vertical the whole set.','Curl your shoulder blades up, reaching the hands toward your feet.','Squeeze at the top, lower slowly without letting the legs drop.'],
     cues:['Legs stay vertical — they never swing','Reach up toward the toes, not forward','Lower back stays pinned down'],
@@ -1079,7 +1079,7 @@ const EX = {
     cues:['Squeeze the top inner thigh into the bench','Hips high and level','Brace the whole side'],
     mistakes:['Hips sagging','Going to the full version too soon']},
   /* -- rotation ladder -- */
-  standingoblique:{name:'Standing Obliques',region:'oblique',unit:'reps',img:'ex-standingoblique.jpg',anchor:null,hardness:0.78,base:20,rest:30,
+  standingoblique:{name:'Standing Obliques',region:'oblique',unit:'reps',img:'ex-standingoblique.jpg',vid:'ex-standingoblique.mp4',anchor:null,hardness:0.78,base:20,rest:30,
     why:'A standing oblique crunch — drive your elbow down to your knee and crunch the side of your waist. No floor needed, easy on the neck and lower back, and it hits the obliques through a full range to carve the waistline.',
     steps:['Stand tall, feet hip-width, hands lightly behind your head with elbows wide.','Lift one knee out to the side while crunching the same-side elbow down toward it.','Squeeze the oblique hard as elbow and knee meet, then return to standing tall with control.','Alternate sides — count each side as a rep.'],
     cues:['Crunch the side of your waist — not your neck','Elbow to knee, then really squeeze','Stand tall and reset between reps'],
@@ -1235,7 +1235,7 @@ const EX = {
     mistakes:['Piking or sagging in the plank','Skipping the jump at the top','Going so fast form breaks down']},
 
   /* ==== CHEST (push) — week 13+ ==== */
-  inclinepushup:{name:'Incline Push-Up',region:'chest',unit:'reps',img:'ex-inclinepushup.jpg',anchor:'push',repCap:30,hardness:1.45,base:14,rest:55,
+  inclinepushup:{name:'Incline Push-Up',region:'chest',unit:'reps',img:'ex-inclinepushup.jpg',vid:'ex-inclinepushup.mp4',anchor:'push',repCap:30,hardness:1.45,base:14,rest:55,
     why:'Hands elevated reduces the load so you can build clean pressing strength and a braced trunk before full push-ups.',
     steps:['Hands on a sturdy bench or your dip tower bar, slightly wider than shoulders.','Body in one straight line, core and glutes braced.','Lower your chest to the edge with elbows about 45°.','Press away powerfully and repeat.'],
     cues:['Straight line head to heels','Elbows tucked ~45°, not flared','Full lockout at the top'],
@@ -1272,7 +1272,7 @@ const EX = {
     mistakes:['Half-repping the push-up','Hips piking or sagging','Landing hard and losing the plank']},
 
   /* ==== SHOULDERS ==== */
-  pikepushup:{name:'Pike Push-Up',region:'shoulders',unit:'reps',img:'ex-pikepushup.jpg',anchor:'push',hardness:0.5,base:8,rest:55,
+  pikepushup:{name:'Pike Push-Up',region:'shoulders',unit:'reps',img:'ex-pikepushup.jpg',vid:'ex-pikepushup.mp4',anchor:'push',hardness:0.5,base:8,rest:55,
     why:'Hips high turns the push-up into a vertical press — the bodyweight builder for strong, capped shoulders.',
     steps:['From a push-up, walk feet in and lift the hips into an inverted-V.','Head points toward the floor between your hands.','Bend the elbows to lower the crown of your head toward the floor.','Press back up to the inverted-V.'],
     cues:['Hips high, weight over the hands','Lower the top of the head, not the face','Elbows track forward'],
@@ -1314,7 +1314,7 @@ const EX = {
     steps:['Hang from the bar, palms forward, slightly wider than shoulders.','Brace the core and pull the elbows down and back.','Bring the chin over the bar.','Lower under control to a full straight-arm hang.'],
     cues:['Lead with the chest','Pull elbows to the floor','Full range top and bottom'],
     mistakes:['Kipping/swinging','Half reps']},
-  chinup:{pattern:'pull',name:'Chin-Up',region:'back',unit:'reps',img:'ex-chinup.jpg',equip:['bar'],anchor:'pull',hardness:0.4,base:7,rest:75,
+  chinup:{pattern:'pull',name:'Chin-Up',region:'back',unit:'reps',img:'ex-chinup.jpg',vid:'ex-chinup.mp4',equip:['bar'],anchor:'pull',hardness:0.4,base:7,rest:75,
     why:'Palms-up shifts more work to the biceps and lower lats — a great back-and-arm builder.',
     steps:['Hang with palms facing you, hands shoulder-width.','Brace and pull your chin over the bar.','Squeeze the biceps and back at the top.','Lower slowly to a full hang.'],
     cues:['Chest to the bar','Squeeze at the top','Slow negative'],
@@ -1607,7 +1607,7 @@ const EX = {
     steps:['Stand in a quarter-squat, feet wide, hinged slightly forward.','Pass the kettlebell from hand to hand behind one leg, around the front, then behind the other.','Keep the hinge steady — the bell moves, the torso stays low and stable.','One full loop around both legs is one rep.'],
     cues:['Stay low in the hinge the whole time','Let the hips absorb the momentum','Smooth hand-offs, do not rush'],
     mistakes:['Standing up out of the hinge between reps','Yanking the bell instead of a smooth pass']},
-  kbrenegade:{repSec:4.5,name:'Kettlebell Renegade Row',region:'anterior',unit:'reps',img:'ex-kbrenegade.jpg',anchor:null,hardness:1.1,base:8,rest:55,equip:['kettlebell'],pattern:'core',
+  kbrenegade:{repSec:4.5,name:'Kettlebell Renegade Row',region:'anterior',unit:'reps',img:'ex-kbrenegade.jpg',vid:'ex-kbrenegade.mp4',anchor:null,hardness:1.1,base:8,rest:55,equip:['kettlebell'],pattern:'core',
     why:'A plank row that hammers the anti-rotation core while building the back — a rounder base than a dumbbell makes the balance demand even more honest.',
     steps:['High plank gripping a kettlebell in each hand, feet wide for balance.','Row one bell to the hip while keeping the hips square.','Set it down under control and row the other side.','Count each side as a rep.'],
     cues:['Hips stay square — fight the rotation','Wide feet for a stable base','Slow and controlled, no yanking'],
@@ -1622,7 +1622,7 @@ const EX = {
     why:'A front-loaded squat that builds the legs and bracing core while keeping the torso tall and safe.',
     steps:['Hold one dumbbell vertically at the chest with both hands.','Sit down between the hips to depth.','Drive through the heels to stand tall.'],
     cues:['Elbows inside the knees','Chest up','Full depth then drive'],mistakes:['Heels lifting','Rounding forward']},
-  dbrdl:{name:'Dumbbell Romanian Deadlift',region:'legs',unit:'reps',img:'ex-dbrdl.jpg',anchor:null,hardness:1,base:12,rest:60,equip:['dumbbell'],pattern:'hinge',
+  dbrdl:{name:'Dumbbell Romanian Deadlift',region:'legs',unit:'reps',img:'ex-dbrdl.jpg',vid:'ex-dbrdl.mp4',anchor:null,hardness:1,base:12,rest:60,equip:['dumbbell'],pattern:'hinge',
     why:'Builds the hamstrings, glutes and lower back — the posterior chain most people neglect.',
     steps:['Hold a dumbbell in each hand at the thighs, soft knees.','Push the hips back, lowering the bells down the shins.','Squeeze the glutes to stand tall.'],
     cues:['Hips back, not down','Flat back','Feel the hamstrings'],mistakes:['Rounding the back','Squatting it down']},
@@ -1674,7 +1674,7 @@ const EX = {
     why:'Loaded rotation for the obliques — carves the waist and builds real rotational strength.',
     steps:['Sit with the heels up, leaning back slightly, holding one dumbbell at the chest.','Rotate to tap the bell by each hip.','Keep the chest tall and control the turn. Count each side as a rep.'],
     cues:['Rotate from the ribs','Feet up for more','Slow and controlled'],mistakes:['Just moving the arms','Rounding the back']},
-  dbpallof:{name:'Dumbbell Pallof Press',region:'oblique',unit:'reps',img:'ex-dbpallof.jpg',anchor:null,hardness:0.95,base:12,rest:45,equip:['dumbbell'],pattern:'core',
+  dbpallof:{name:'Dumbbell Pallof Press',region:'oblique',unit:'reps',img:'ex-dbpallof.jpg',vid:'ex-dbpallof.mp4',anchor:null,hardness:0.95,base:12,rest:45,equip:['dumbbell'],pattern:'core',
     why:'Anti-rotation core stability — resisting the twist instead of creating it, exactly what protects the spine under load in real life.',
     steps:['Stand tall, feet shoulder-width, holding one dumbbell at the chest with both hands.','Brace the core hard — this move is about resisting rotation, not creating it.','Press the dumbbell straight out from the chest without letting the torso twist.','Pause, then pull it back to the chest under control. That is one rep.'],
     cues:['Fight the pull the whole rep','Ribs down, hips square','Press straight out, not across'],
@@ -1874,12 +1874,12 @@ const EX = {
     cues:['Legs as straight as comfortable','Brace at the plank','Walk the hands and feet — never jump them'],
     mistakes:['Hips sagging at the plank','Bending the knees to cheat the reach']},
   /* ==== Tension battery — powers the Build-muscle slot ==== */
-  tempopushup:{name:'Tempo Push-Up',region:'chest',unit:'reps',img:'ex-tempopushup.jpg',anchor:'push',hardness:0.5,base:10,rest:65,pattern:'pushh',
+  tempopushup:{name:'Tempo Push-Up',region:'chest',unit:'reps',img:'ex-tempopushup.jpg',vid:'ex-tempopushup.mp4',anchor:'push',hardness:0.5,base:10,rest:65,pattern:'pushh',
     why:'Slowing the lowering phase to three seconds multiplies time under tension — the single most reliable way to grow muscle with only bodyweight.',
     steps:['Set up in a strong push-up position, hands under the shoulders.','Lower for a slow count of three, staying rigid.','Pause for one count with the chest an inch off the floor.','Press back up under control and repeat.'],
     cues:['Three seconds down, no faster','Elbows about 45 degrees from the body','Body stays one straight line'],
     mistakes:['Dropping fast and bouncing','Hips sagging as you tire']},
-  hindupushup:{repSec:4,name:'Hindu Push-Up',region:'chest',unit:'reps',img:'ex-hindupushup.jpg',anchor:'push',hardness:0.75,base:10,rest:65,pattern:'pushh',
+  hindupushup:{repSec:4,name:'Hindu Push-Up',region:'chest',unit:'reps',img:'ex-hindupushup.jpg',vid:'ex-hindupushup.mp4',anchor:'push',hardness:0.75,base:10,rest:65,pattern:'pushh',
     why:'A sweeping push-up that builds chest and shoulders through a huge range of motion while opening the spine and hips.',
     steps:['Start in a downward-dog position, hips high, hands wide.','Sweep the chest down and forward, close to the floor.','Finish by pressing the chest up with the hips low, arms straight.','Reverse the arc back to the start.'],
     cues:['One flowing arc, not two moves','Chest skims low through the middle','Push the hips back at the top'],
@@ -9047,7 +9047,7 @@ function plSegsHTML(){return PLAYER.items.map((m,idx)=>`<div class="pl-seg ${idx
 /* Clips a video service made whose terms ask for its name wherever the clip is
    shown: file name to maker. Keyed on the FILE, so the player, HIIT, the tests
    and the warm-up flows all name it from this one line. */
-const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI','ex-squatjack.mp4':'Kling AI','ex-sideplankreach.mp4':'Kling AI','ex-sbagshuttle.mp4':'Kling AI','ex-hollowflutter.mp4':'Kling AI','ex-reverselunge.mp4':'Kling AI','ex-kbrow.mp4':'Kling AI','ex-reverseplank.mp4':'Kling AI','ex-bicycle.mp4':'Kling AI','ex-dbfloor.mp4':'Kling AI','ex-hiplift.mp4':'Kling AI'};
+const CLIP_BY={'ex-count8.mp4':'Kling AI','ex-dragonflag.mp4':'Kling AI','ex-squatjack.mp4':'Kling AI','ex-sideplankreach.mp4':'Kling AI','ex-sbagshuttle.mp4':'Kling AI','ex-hollowflutter.mp4':'Kling AI','ex-reverselunge.mp4':'Kling AI','ex-kbrow.mp4':'Kling AI','ex-reverseplank.mp4':'Kling AI','ex-bicycle.mp4':'Kling AI','ex-dbfloor.mp4':'Kling AI','ex-hiplift.mp4':'Kling AI','ex-standingoblique.mp4':'Kling AI','ex-kbrenegade.mp4':'Kling AI','ex-hindupushup.mp4':'Kling AI','ex-inclinepushup.mp4':'Kling AI','ex-vertcrunch.mp4':'Kling AI','ex-tempopushup.mp4':'Kling AI','ex-dbrdl.mp4':'Kling AI','ex-chinup.mp4':'Kling AI','ex-dbpallof.mp4':'Kling AI','ex-pikepushup.mp4':'Kling AI'};
 function clipByText(src){return typeof src==='string'&&Object.hasOwn(CLIP_BY,src)?'Made with '+CLIP_BY[src]:'';}
 /* The exercise inside the ring: a looping clip where one exists, else the
    still. A video that fails to load falls back to the photo; a photo that

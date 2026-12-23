@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v562';
+const CACHE = 'coreforge-v563';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -158,7 +158,7 @@ const EXTRA = [
   './ex-halfburpee.mp4','./ex-jumpingjack.mp4','./ex-jumpsquat.mp4','./ex-kbhalo.mp4',
   './ex-kbheli.mp4','./ex-kbtgu.mp4','./ex-nordic.mp4','./ex-pistol.mp4',
   './ex-superpushup.mp4','./ex-kbswing.mp4','./ex-sbaglift.mp4','./ex-rushes.mp4',
-  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./ex-squatjack.mp4','./ex-sideplankreach.mp4','./ex-sbagshuttle.mp4','./ex-hollowflutter.mp4','./ex-reverselunge.mp4','./ex-kbrow.mp4','./ex-reverseplank.mp4','./ex-bicycle.mp4','./ex-dbfloor.mp4','./ex-hiplift.mp4','./wu-march.mp4'
+  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./ex-squatjack.mp4','./ex-sideplankreach.mp4','./ex-sbagshuttle.mp4','./ex-hollowflutter.mp4','./ex-reverselunge.mp4','./ex-kbrow.mp4','./ex-reverseplank.mp4','./ex-bicycle.mp4','./ex-dbfloor.mp4','./ex-hiplift.mp4','./ex-standingoblique.mp4','./ex-kbrenegade.mp4','./ex-hindupushup.mp4','./ex-inclinepushup.mp4','./ex-vertcrunch.mp4','./ex-tempopushup.mp4','./ex-dbrdl.mp4','./ex-chinup.mp4','./ex-dbpallof.mp4','./ex-pikepushup.mp4','./wu-march.mp4'
 ];
 
 /* The union, and still the single source of truth for "what ships offline". */
@@ -223,6 +223,7 @@ const MEDIA_REV = {
   "ex-buttkick.jpg":"096d7fa51a0e",
   "ex-calfraise.jpg":"9d08aa4eff27",
   "ex-chinup.jpg":"c5830a505309",
+  "ex-chinup.mp4":"92e7b2e8b343",
   "ex-closepushup.jpg":"5ef82f96a992",
   "ex-copenhagen.jpg":"54b10ec72b46",
   "ex-cossack.jpg":"7954ab46b168",
@@ -243,8 +244,10 @@ const MEDIA_REV = {
   "ex-dblunge.jpg":"d12b7e694d34",
   "ex-dbmanmaker.jpg":"d88224ae53e2",
   "ex-dbpallof.jpg":"51a2349877be",
+  "ex-dbpallof.mp4":"167e08862a30",
   "ex-dbpress.jpg":"ce28d7371147",
   "ex-dbrdl.jpg":"90c0483def39",
+  "ex-dbrdl.mp4":"c5c6aabb0958",
   "ex-dbrenegade.jpg":"c066a444d731",
   "ex-dbrow.jpg":"91becb70e0aa",
   "ex-dbthruster.jpg":"fdaf5aca0331",
@@ -272,6 +275,7 @@ const MEDIA_REV = {
   "ex-heeltouch.jpg":"7bad42e4abe3",
   "ex-highknees.jpg":"c0e666a1c45f",
   "ex-hindupushup.jpg":"01cea7cf4fd3",
+  "ex-hindupushup.mp4":"446fd1201b36",
   "ex-hiplift.jpg":"aa1bd91a0cbb",
   "ex-hiplift.mp4":"293bcde4eaad",
   "ex-hipthrust.jpg":"a31ca11e9d93",
@@ -283,6 +287,7 @@ const MEDIA_REV = {
   "ex-inchworm.jpg":"dee79aed3012",
   "ex-inchworm.mp4":"f93f48644b37",
   "ex-inclinepushup.jpg":"37abc52475f3",
+  "ex-inclinepushup.mp4":"546dbc02b7e3",
   "ex-invertedrow.jpg":"8d0aa39f52d6",
   "ex-invertedrow.mp4":"b408936d7e6b",
   "ex-invertedrowelev.jpg":"dae7206e54aa",
@@ -303,6 +308,7 @@ const MEDIA_REV = {
   "ex-kblunge.jpg":"e24650d1f13f",
   "ex-kbrdl.jpg":"07d6c57907fb",
   "ex-kbrenegade.jpg":"058d9748edd2",
+  "ex-kbrenegade.mp4":"526126a1f30d",
   "ex-kbrow.jpg":"1a412f41587e",
   "ex-kbrow.mp4":"6590fc1e99bf",
   "ex-kbsnatch.jpg":"1a594029fd89",
@@ -335,6 +341,7 @@ const MEDIA_REV = {
   "ex-nordic.jpg":"26bab749b883",
   "ex-nordic.mp4":"64dcbfd72ce5",
   "ex-pikepushup.jpg":"77b5c416c5ec",
+  "ex-pikepushup.mp4":"5a46a8ac9428",
   "ex-pistol.jpg":"26919b7c31b2",
   "ex-pistol.mp4":"38a3bcae36ef",
   "ex-plank.jpg":"66bd5a29e23f",
@@ -404,6 +411,7 @@ const MEDIA_REV = {
   "ex-squatthrust.jpg":"00f0d68d2ceb",
   "ex-squatthrust.mp4":"994586bb435a",
   "ex-standingoblique.jpg":"fb4b8b7cf1f2",
+  "ex-standingoblique.mp4":"ed3edb73822d",
   "ex-steadyrun.jpg":"44895f61b912",
   "ex-superman.jpg":"7837d4dbb4f2",
   "ex-superpushup.jpg":"53aeb08e499d",
@@ -411,6 +419,7 @@ const MEDIA_REV = {
   "ex-swimmer.jpg":"530a6df615ee",
   "ex-tablerow.jpg":"0882caae959a",
   "ex-tempopushup.jpg":"855536bb5da4",
+  "ex-tempopushup.mp4":"556af127e57f",
   "ex-toetouch.jpg":"d53903360b2b",
   "ex-towelrow.jpg":"699fedbd18a1",
   "ex-tuckhollow.jpg":"59fedc41596f",
@@ -419,6 +428,7 @@ const MEDIA_REV = {
   "ex-tuckvup.jpg":"2890ee0d91c7",
   "ex-typewriter.jpg":"472b7e021cb4",
   "ex-vertcrunch.jpg":"5584071849e8",
+  "ex-vertcrunch.mp4":"77c545cde8b8",
   "ex-vsit.jpg":"ff00333dbe1c",
   "ex-vup.jpg":"2cc94264fc6c",
   "ex-walkinglunge.jpg":"74b9a666de5d",
