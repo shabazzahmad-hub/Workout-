@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v566';
+const CACHE = 'coreforge-v567';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -339,7 +339,7 @@ const MEDIA_REV = {
   "ex-legcircle.jpg":"ddc6ebe11769",
   "ex-legraise.jpg":"9e2f515ef300",
   "ex-legraise.mp4":"4aca1295c11a",
-  "ex-longplank.jpg":"acd4ff7c19d4",
+  "ex-longplank.jpg":"66bd5a29e23f",
   "ex-lsit.jpg":"0b7c69ec34d8",
   "ex-march.jpg":"11c039847b11",
   "ex-marchplace.jpg":"69685ddece31",
@@ -356,7 +356,7 @@ const MEDIA_REV = {
   "ex-pikepushup.mp4":"5a46a8ac9428",
   "ex-pistol.jpg":"26919b7c31b2",
   "ex-pistol.mp4":"38a3bcae36ef",
-  "ex-plank.jpg":"66bd5a29e23f",
+  "ex-plank.jpg":"acd4ff7c19d4",
   "ex-plankjack.jpg":"8ad99f027f94",
   "ex-plankjack.mp4":"a99495261f27",
   "ex-plankleg.jpg":"bd88deb45c5c",

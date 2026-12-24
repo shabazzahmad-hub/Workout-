@@ -692,7 +692,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='566';
+const APP_VERSION='567';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -4579,7 +4579,16 @@ function openSheet(html){
   // A timer that just finished may have a close queued; opening something new
   // must cancel it, or the new sheet gets slammed shut a moment later.
   try{cancelAutoClose();}catch(e){}
-  const s=$('#sheet');s.innerHTML='<div class="grab"></div>'+html;
+  const s=$('#sheet');
+  /* EVERY SCREEN OPENS AT ITS TOP (v567). All of them share this one scrolling
+     box, and a hidden box keeps its place: close a how-to at its Close button
+     and the next one opened there too, with its photo out of view. A repaint of
+     the screen already open keeps its place, or ticking a row far down a long
+     list would throw the athlete back to the start; the title tells the two
+     apart. */
+  const _title=()=>{const t=s.querySelector('h1,h2,h3');return t?t.textContent:'';};
+  const _was=_title();
+  s.innerHTML='<div class="grab"></div>'+html;
   const already=$('#scrim').classList.contains('open');
   /* A SHEET THAT NOBODY IS TOLD ABOUT. Measured before this: opening a sheet
      with seven controls in it left focus on the button BEHIND the scrim, with
@@ -4599,6 +4608,7 @@ function openSheet(html){
      fields" is worse than letting the page behind stay swipeable. */
   if(!already){try{_sheetReturn=(document.activeElement&&document.activeElement!==document.body)?document.activeElement:null;}catch(e){_sheetReturn=null;}}
   $('#scrim').classList.add('open');document.body.style.overflow='hidden';
+  if(!already||_title()!==_was)s.scrollTop=0;   // only once it is showing: a hidden box ignores this
   if(!already){try{history.pushState({cf:'sheet'},'');}catch(e){}}
   try{s.focus({preventScroll:true});}catch(e){try{s.focus();}catch(e2){}}
   try{linkFieldLabels(s);}catch(e){}
