@@ -1495,6 +1495,8 @@ export default async function run() {
     t.eq('the diamond push-up photo has the hands together', rev('diamondpushup'), '4123d65c78c9');
     t.eq('the Spider-Man push-up photo has the knee at the elbow', rev('spidermanpushup'), 'eb9844ea64df');
     t.eq('the archer push-up photo has one arm long to the side', rev('archerpushup'), 'c623a667b115');
+    t.eq('the forearm plank photo has the elbows under the shoulders (v567)', rev('plank'), 'acd4ff7c19d4');
+    t.eq('the long-lever plank photo has the elbows ahead of them (v567)', rev('longplank'), '66bd5a29e23f');
     const st = await page.evaluate(() => EX.sealjack.steps);
     t.ok('Seal Jacks open the arms as the feet go wide',
       st.some(x => /feet wide/.test(x) && /open the arms/.test(x)), st.join(' | '));

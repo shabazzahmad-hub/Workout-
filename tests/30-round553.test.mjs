@@ -368,6 +368,45 @@ export default async function run() {
   t.eq('and the last button can be scrolled to, with nothing off the side', fit.o.filter(x => !x.last || x.side > 1), []);
   t.ok('the undo in the note has a line of its own', fit.wide > .8, fit.wide);
 
+  /* ===================== I. every screen opens at its top (v567) ============ */
+  /* All sheets share one scrolling box, and a hidden box keeps its place, so a
+     how-to closed at its Close button left the next one open there too, with
+     its photo out of view. The first check puts the old behaviour back by hand:
+     if a browser ever stops keeping the place, the rest would pass on nothing. */
+  const top = await page.evaluate(async () => {
+    const o = {}, nap = n => new Promise(r => setTimeout(r, n));
+    const S = document.querySelector('#sheet'), C = document.querySelector('#scrim');
+    const end = () => { S.scrollTop = S.scrollHeight; return Math.round(S.scrollTop); };
+    const photo = () => { const i = S.querySelector('img.exphoto'); return i ? i.getAttribute('src') : null; };
+    openExerciseInfo('plank'); await nap(300);
+    o.long = end(); C.classList.remove('open'); await nap(60); C.classList.add('open'); await nap(60); o.kept = Math.round(S.scrollTop);
+    end(); closeSheet(); await nap(600);
+    openExerciseInfo('longplank'); await nap(300); o.next = S.scrollTop; o.photo = photo();
+    // closed and reopened before the old markup is cleared
+    end(); closeSheet(); await nap(120);
+    openExerciseInfo('plank'); await nap(300); o.quick = S.scrollTop; o.photo2 = photo();
+    // the same how-to twice over: closed is closed, so it starts again at the top
+    end(); closeSheet(); await nap(600);
+    openExerciseInfo('plank'); await nap(300); o.again = S.scrollTop;
+    // another screen from inside an open one
+    end(); openExerciseInfo('longplank'); await nap(120); o.inside = S.scrollTop;
+    // a repaint of the screen already open keeps its place
+    S.scrollTop = 90; const at = Math.round(S.scrollTop); openExerciseInfo('longplank'); await nap(120);
+    o.repaint = [at, Math.round(S.scrollTop)];
+    closeSheet(); await nap(600);
+    // and it is every sheet, not only the how-to
+    openExerciseInfo('plank'); await nap(300); end(); closeSheet(); await nap(600);
+    openErase(); await nap(300); o.other = S.scrollTop; closeSheet(); await nap(600);
+    return o;
+  });
+  t.ok('guard: a how-to is taller than its sheet, and a hidden sheet keeps its place', top.long > 100 && top.kept === top.long, top);
+  t.eq('the next how-to opens at its top', [top.next, top.photo], [0, 'ex-longplank.jpg']);
+  t.eq('also when it is opened straight after the last one closed', [top.quick, top.photo2], [0, 'ex-plank.jpg']);
+  t.eq('and the same one opened again', top.again, 0);
+  t.eq('a different screen opened from inside one starts at its top', top.inside, 0);
+  t.ok('while a repaint of the same screen keeps its place', top.repaint[0] > 50 && top.repaint[0] === top.repaint[1], top);
+  t.eq('any other sheet opens at its top too', top.other, 0);
+
   /* ---- the round's housekeeping ---- */
   {
     const SRC = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
