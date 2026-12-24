@@ -2469,10 +2469,9 @@ export default async function run() {
     const voiceBullet = bulletOf('Voice commands');
     const offBullet   = bulletOf('Packaged-food');
     const reportBullet = bulletOf('Problem reports');
-    const demoBullet = bulletOf('Exercise demos');
-    t.ok('guard: all five exception bullets were found by name',
-      [imageBullet, voiceBullet, offBullet, reportBullet, demoBullet].every(b => b.length > 80),
-      [imageBullet, voiceBullet, offBullet, reportBullet, demoBullet].map(b => b.length).join(','));
+    t.ok('guard: all four exception bullets were found by name',
+      [imageBullet, voiceBullet, offBullet, reportBullet].every(b => b.length > 80),
+      [imageBullet, voiceBullet, offBullet, reportBullet].map(b => b.length).join(','));
 
     const CAPS = [
       ['Open Food Facts', /world\.openfoodfacts\.org/,           offBullet,   /open\s*food\s*facts/i, /open\s*food\s*facts/i],
@@ -2484,9 +2483,6 @@ export default async function run() {
          carries the text to GitHub the moment it is opened — so it is a way
          out even though the athlete still has to press Submit. */
       ['problem report',  /issues\/new/,                          reportBullet, /public github/i,      /problem report/i],
-      /* v520: the demo button opens YouTube with the exercise's name in the
-         address — a way out the athlete chooses, so it is named like one. */
-      ['YouTube demo',    /youtube\.com\/results/,                 demoBullet,  /youtube/i,             /youtube demo/i],
     ];
     /* GUARD: a marker that no longer matches would let its whole row pass in
        silence, which is the drift this rule exists to stop. */
@@ -2818,87 +2814,37 @@ export default async function run() {
       JSON.stringify(scheme));
   }
 
-  /* ---- a demo link on the how-to sheet (v520)
-     Generated clips kept drawing a neighbour movement, so a movement with no
-     clip of its own links out to a real demo: a link picked for it if one
-     exists, otherwise a YouTube search for its own name. The SHEET is driven
-     and the rendered link read back, because the button is the route. */
+  /* ---- no how-to sends the athlete out of the app (v568) ------------------
+     Every how-to carried a "Watch a demo on YouTube" link from v520. The app
+     has its own clips now, and the athlete asked for the links to go. Every
+     movement's sheet is opened and read back, on a phone with a signal and on
+     one without, so a link cannot return for one movement or one state. */
   {
     const d = await page.evaluate(() => {
-      const o = {};
-      const link = () => document.querySelector('#sheet a[data-demo]');
-      const read = id => { openExerciseInfo(id); const a = link();
-        const note = a && a.nextElementSibling ? a.nextElementSibling.textContent : '';
-        const r = a ? { kind: a.dataset.demo, href: a.getAttribute('href'), target: a.target, rel: a.rel, note } : null;
-        closeSheet(); return r; };
-      o.noVid = !EX.revcrunch.vid && !EX.revcrunch.demo;
-      o.hasVid = !!EX.kbswing.vid;
-      o.search = read('revcrunch');
-      o.name = EX.revcrunch.name;
-      o.withClip = read('kbswing');
-      o.clipName = EX.kbswing.name;
-      o.missing = Object.keys(EX).filter(k => !demoLink(k));
-      EX.revcrunch.demo = 'https://www.youtube.com/watch?v=abcDEF12345';
-      o.picked = read('revcrunch');
-      openExerciseInfo('revcrunch');
-      o.pickedSearch = [...document.querySelectorAll('#sheet a[data-demo="search"]')].map(a => a.getAttribute('href'));
-      closeSheet();
-      EX.revcrunch.demo = 'https://evil.example/x"><img src=x onerror=alert(1)>';
-      o.junk = read('revcrunch');
-      const ce = console.error; console.error = () => {};
-      try { o.junkErrs = validateData().filter(e => /^revcrunch: demo/.test(e)); } finally { console.error = ce; }
-      delete EX.revcrunch.demo;
-      const ce2 = console.error; console.error = () => {};
-      try { o.cleanErrs = validateData().filter(e => /demo/.test(e)); } finally { console.error = ce2; }
+      const o = { read: 0, out: [], bare: [], gap: [], total: Object.keys(EX).length };
+      const S = document.querySelector('#sheet');
+      const sweep = () => Object.keys(EX).forEach(k => {
+        openExerciseInfo(k); o.read++;
+        if (S.querySelector('a[href]') || /youtube|watch a(nother)? demo/i.test(S.innerHTML)) o.out.push(k);
+        const pic = S.querySelector('img.exphoto, .emblem, svg');
+        if (!pic || S.querySelectorAll('.steplist li').length < 1) o.bare.push(k);
+        // the two buttons that are left: nothing empty stands between them
+        const b = [...S.querySelectorAll('button')].slice(-2);
+        if (b.length !== 2 || b[0].nextElementSibling !== b[1] || !/Hear coaching cues/.test(b[0].textContent) || b[1].textContent !== 'Close') o.gap.push(k);
+      });
+      sweep();
       Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
-      try { o.offline = read('revcrunch'); } finally { delete navigator.onLine; }
-      o.inherited = demoLink('constructor');
-      /* EVERY movement with a demo carries its own name in the search — the
-         class, not one example, so a future name with odd characters is
-         covered the day it is added. */
-      o.swept = 0; o.noName = []; o.exCount = Object.keys(EX).length;
-      Object.keys(EX).forEach(k => { const L = demoLink(k); if (!L) return; o.swept++;
-        const q = new URL(L.search).searchParams.get('search_query') || '';
-        if (!q.startsWith(EX[k].name)) o.noName.push(k); });
-      openExerciseInfo('revcrunch');
-      o.shown = (document.querySelector('#sheet a[data-demo]').nextElementSibling || {}).textContent || '';
+      try { sweep(); } finally { delete navigator.onLine; }
       closeSheet();
       return o;
     });
-    t.ok('guard: the plain movement really has no clip and no picked link', d.noVid, '');
-    t.ok('guard: and the swing really has a clip', d.hasVid, '');
-    t.eq('a movement with no clip gets a YouTube search', d.search && d.search.kind, 'search', JSON.stringify(d.search));
-    t.ok('and the search is for that movement by name',
-      !!d.search && d.search.href.startsWith('https://www.youtube.com/results?search_query=') &&
-      d.search.href.includes(encodeURIComponent(d.name)), d.search && d.search.href);
-    t.ok('and it opens in a new tab, with no opener', !!d.search && d.search.target === '_blank' &&
-      /noopener/.test(d.search.rel) && /noreferrer/.test(d.search.rel), JSON.stringify(d.search));
-    t.ok('and it says it needs a connection', !!d.search && /connection/.test(d.search.note), d.search && d.search.note);
-    t.eq('a movement with its own clip still gets a search by name (v530)', d.withClip && d.withClip.kind, 'search', JSON.stringify(d.withClip));
-    t.ok('and it carries that movement\'s name', !!d.withClip && d.withClip.href.includes(encodeURIComponent(d.clipName)), JSON.stringify(d.withClip));
-    t.ok('and says the clip in the app is the main demo', !!d.withClip && /own video in the app/.test(d.withClip.note), JSON.stringify(d.withClip));
-    t.ok('FLOOR: a movement with no clip says nothing about one', !!d.search && !/own video/.test(d.search.note), d.search && d.search.note);
-    t.eq('every movement in the library has a demo search, new ones included', d.missing, [], JSON.stringify(d.missing));
-    t.eq('a picked link wins over the search', d.picked && d.picked.href, 'https://www.youtube.com/watch?v=abcDEF12345',
-      JSON.stringify(d.picked));
-    t.eq('and says it was picked', d.picked && d.picked.kind, 'picked', '');
-    t.eq('a picked link that is not a YouTube address is refused, and the search stands',
-      d.junk && d.junk.kind, 'search', JSON.stringify(d.junk));
-    t.ok('and it never reaches the page', !!d.junk && !/evil|onerror/.test(d.junk.href), d.junk && d.junk.href);
-    t.eq('and the validator names it', d.junkErrs.length, 1, JSON.stringify(d.junkErrs));
-    t.eq('FLOOR: the validator is clean once it is removed', d.cleanErrs, [], JSON.stringify(d.cleanErrs));
-    t.ok('offline, the sheet says the demo needs a connection',
-      !!d.offline && /offline/i.test(d.offline.note), JSON.stringify(d.offline));
-    t.eq('FLOOR: and the link is still there for when it comes back', d.offline && d.offline.kind, 'search', '');
-    t.eq('an inherited key is not an exercise', d.inherited, null, JSON.stringify(d.inherited));
-    t.ok('guard: the name sweep really read the library', d.swept > 100, String(d.swept));
-    t.ok('guard: and it read every movement, the ones with a clip too', d.swept === d.exCount, d.swept + ' of ' + d.exCount);
-    t.eq('every demo search starts with the exercise name', d.noName, [], JSON.stringify(d.noName));
-    t.ok('and the sheet shows the words it will search for', d.shown.includes('“' + d.name + ' exercise proper form”'),
-      d.shown);
-    t.eq('a picked link still offers a search by name beside it', d.pickedSearch.length, 1, JSON.stringify(d.pickedSearch));
-    t.ok('and that search carries the name', (d.pickedSearch[0] || '').includes(encodeURIComponent(d.name)),
-      JSON.stringify(d.pickedSearch));
+    t.ok('guard: every movement was read, online and offline', d.total > 100 && d.read === d.total * 2, d.read + ' of ' + d.total);
+    t.eq('no how-to links out of the app', d.out, [], JSON.stringify(d.out.slice(0, 5)));
+    t.eq('every how-to still shows its picture and its steps', d.bare, [], JSON.stringify(d.bare.slice(0, 5)));
+    t.eq('and ends with its two buttons, with nothing left between them', d.gap, [], JSON.stringify(d.gap.slice(0, 5)));
+    const left = ['index.html', 'privacy.html', 'terms.html', 'sw.js']
+      .filter(f => /youtube|youtu\.be/i.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    t.eq('and nothing the athlete can open names YouTube', left, []);
   }
 
   /* v524 -- A MOVEMENT WITH A VIDEO MUST NOT SHOW A "PHOTO PENDING" STILL.
