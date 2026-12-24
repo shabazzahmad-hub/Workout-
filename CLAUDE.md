@@ -24833,3 +24833,13 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
   screen and fails on the old wording or a wrong count.
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
+
+## The rollout shows its photo until a full-stretch clip exists (v568)
+
+The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
+show the soldier rolling the wheel completely out, fully stretched beyond his head."
+The hips stayed high, the arms never passed the head and the wheel left the floor.
+The clip is out and the photo, which shows the full stretch, stands in.
+
+- **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
+  for a right-looking middle. Range is part of the form.

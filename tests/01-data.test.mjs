@@ -2847,6 +2847,13 @@ export default async function run() {
     t.eq('and nothing the athlete can open names YouTube', left, []);
   }
 
+  /* The rollout's clip stopped halfway, with the hips high and the wheel lifted
+     off the floor, so the athlete chose the photo, which shows the full stretch,
+     until a right clip exists (v568). A new clip has to show arms straight past
+     the head and the wheel on the floor before this is changed. */
+  t.eq('the kneeling rollout shows its full-stretch photo, not the short clip',
+    await page.evaluate(() => [EX.abroll.img, EX.abroll.vid || null]), ['ex-abroll.jpg', null]);
+
   /* v524 -- A MOVEMENT WITH A VIDEO MUST NOT SHOW A "PHOTO PENDING" STILL.
      The Sandbag Lift got its video in v522 and kept the grey placeholder card
      as its still. The still is what every surface without the video shows:
