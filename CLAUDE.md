@@ -24834,12 +24834,21 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
 
-## The rollout shows its photo until a full-stretch clip exists (v568)
+## A clip that teaches the movement wrong comes out, and its photo stands in (v568, v569)
 
 The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
 show the soldier rolling the wheel completely out, fully stretched beyond his head."
 The hips stayed high, the arms never passed the head and the wheel left the floor.
-The clip is out and the photo, which shows the full stretch, stands in.
+The clip came out in v568 and the photo, which shows the full stretch, stood in.
+v569 put a new clip in: arms straight past the head, wheel on the floor throughout.
+
+The same look at the other older clips found three more that taught the wrong
+movement: Pistol Squat (barely moved), Nordic Curl (folded at the hips) and
+Kettlebell Halo (he turned and the bell never circled his head). The athlete agreed
+to show their photos until right clips exist, so their clips left in v569.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
   for a right-looking middle. Range is part of the form.
+- **Watch the background as well as the man.** The new rollout clip was right in every
+  frame of the movement, and the far edge of the mat still jumped between two lengths
+  partway through. Compare still-camera frames against each other outside the figure.

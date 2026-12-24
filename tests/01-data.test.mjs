@@ -2847,12 +2847,19 @@ export default async function run() {
     t.eq('and nothing the athlete can open names YouTube', left, []);
   }
 
-  /* The rollout's clip stopped halfway, with the hips high and the wheel lifted
-     off the floor, so the athlete chose the photo, which shows the full stretch,
-     until a right clip exists (v568). A new clip has to show arms straight past
-     the head and the wheel on the floor before this is changed. */
-  t.eq('the kneeling rollout shows its full-stretch photo, not the short clip',
-    await page.evaluate(() => [EX.abroll.img, EX.abroll.vid || null]), ['ex-abroll.jpg', null]);
+  /* The rollout's first clip stopped halfway, with the hips high and the wheel
+     lifted off the floor, so v568 showed the photo. The clip here since v569
+     goes to a full stretch: arms straight past the head, wheel on the floor. */
+  t.eq('the kneeling rollout shows its photo and its full-stretch clip',
+    await page.evaluate(() => [EX.abroll.img, EX.abroll.vid || null]), ['ex-abroll.jpg', 'ex-abroll.mp4']);
+
+  /* Three older clips taught the movement wrong: the pistol squat barely moved,
+     the Nordic curl folded at the hips, and in the halo the man turned while the
+     bell never circled his head. Their photos are right, so the photos show
+     (v569). A new clip has to be right at its furthest frame before it returns. */
+  t.eq('the pistol squat, Nordic curl and kettlebell halo show their photos, not the wrong clips',
+    await page.evaluate(() => ['pistol', 'nordic', 'kbhalo'].map(k => [EX[k].img, EX[k].vid || null])),
+    [['ex-pistol.jpg', null], ['ex-nordic.jpg', null], ['ex-kbhalo.jpg', null]]);
 
   /* v524 -- A MOVEMENT WITH A VIDEO MUST NOT SHOW A "PHOTO PENDING" STILL.
      The Sandbag Lift got its video in v522 and kept the grey placeholder card
