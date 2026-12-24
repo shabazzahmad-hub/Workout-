@@ -23143,21 +23143,14 @@ imageio_ffmpeg` fails**, because pip and python3 point at different
 interpreters. The binary is still on disk:
 `/usr/local/lib/python3.13/dist-packages/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2`.
 
-## A demo link where a generated clip kept failing (v520)
+## The YouTube demo links are gone (added v520, removed v568)
 
-The Dead Bug and the Hollow Rock both came back from the video generator as a
-leg raise that turned into the other one, twice each. So a movement with no
-clip of its own gets a **Watch a demo on YouTube** link on its how-to sheet:
-a link picked for it (`ex.demo`) if one exists, otherwise a YouTube search for
-its own name, which needs no curation and cannot rot.
+Every how-to sheet linked to a YouTube search for the movement's name. The athlete
+asked for the links to go: "we are actually putting the videos directly in the app".
+**Do not add one back.** Suite 01 opens every how-to and fails on any link out of it.
 
-- **On the how-to sheet, never in the player.** Leaving the app mid-set is the
-  reclaimed-tick case v350, v375 and v425 each had to rescue.
-- **A picked link must match `DEMO_URL_RE`**, fully anchored, and
-  `validateData()` refuses one that does not. A junk one falls back to the
-  search rather than reaching the page.
-- **It is a way out of the device**, so it is the sixth exception in
-  `privacy.html` and the first-run note names it. v476's derived list has a row.
+- The privacy policy lists four exceptions now, and the first-run note names one
+  thing the athlete chooses to send, the problem report.
 - **Generate each video in a NEW chat.** The Hollow Rock clip carried the Dead
   Bug from the request before it — the Windmill/Cossack lesson again.
 
@@ -23855,19 +23848,6 @@ baseline `pull` test, so the clip went there (the squat-thrust salvage again).
 Trimmed to 2.0–8.5 s to cut the sit-down at both ends, `crop=720:720:252:0`.
 **Avoid "hanging" and body-position words that read as harm in a video
 prompt.** The Feet-Elevated Row keeps its still.
-
-## Every movement gets the demo search, clip or not (v530)
-
-Asked for directly: "add the YouTube search with the exercise names for all
-new exercises, and check for those that do not have it." Measured first: v520
-already gave every movement WITHOUT a clip a search built from its own name,
-so new exercises were covered automatically. The gap was the **24 movements
-with their own clip**, which got no link by design.
-
-They get the search now, as **"Watch another demo"**, with a note that the
-app's own clip is the main demo and works offline. A check sweeps the whole
-library and requires a name search on every movement, so a new exercise
-cannot ship without one — nothing has to be written for it.
 
 ## The exit latch, and the storage answer nobody read (v532)
 
@@ -24853,3 +24833,13 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
   screen and fails on the old wording or a wrong count.
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
+
+## The rollout shows its photo until a full-stretch clip exists (v568)
+
+The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
+show the soldier rolling the wheel completely out, fully stretched beyond his head."
+The hips stayed high, the arms never passed the head and the wheel left the floor.
+The clip is out and the photo, which shows the full stretch, stands in.
+
+- **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
+  for a right-looking middle. Range is part of the form.
