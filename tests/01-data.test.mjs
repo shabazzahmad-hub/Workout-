@@ -1484,6 +1484,24 @@ export default async function run() {
       /<img src="ex-diamondpushup\.jpg"/.test(r.sibling), r.sibling);
   }
 
+  /* ---- each push-up shows its own photo, and Seal Jacks clap closed (v566) ---
+     Three photos had been saved under each other's names, and a page cannot
+     tell a diamond from an archer, so the right bytes are pinned by the hash
+     the worker keeps. Replacing one of these photos on purpose means looking
+     at it beside its name, then changing its hash here. */
+  {
+    const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+    const rev = k => (new RegExp('"ex-' + k + '\\.jpg":"([0-9a-f]+)"').exec(sw) || [])[1];
+    t.eq('the diamond push-up photo has the hands together', rev('diamondpushup'), '4123d65c78c9');
+    t.eq('the Spider-Man push-up photo has the knee at the elbow', rev('spidermanpushup'), 'eb9844ea64df');
+    t.eq('the archer push-up photo has one arm long to the side', rev('archerpushup'), 'c623a667b115');
+    const st = await page.evaluate(() => EX.sealjack.steps);
+    t.ok('Seal Jacks open the arms as the feet go wide',
+      st.some(x => /feet wide/.test(x) && /open the arms/.test(x)), st.join(' | '));
+    t.ok('and clap as the feet come together',
+      st.some(x => /feet back together/.test(x) && /clap/.test(x)) && !st.some(x => /feet wide/.test(x) && /clap/.test(x)), st.join(' | '));
+  }
+
   /* ---- the Dead Bug ships its clip (v552) ---------------------------------
      One slow rep on each side, opposite arm and leg. The library's other core
      moves have their own form, so the clip belongs to `deadbug` alone. */

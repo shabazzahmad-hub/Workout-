@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v565';
+const CACHE = 'coreforge-v566';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -198,7 +198,7 @@ const MEDIA_REV = {
   "ex-abroll.jpg":"3862bf26cbc2",
   "ex-abroll.mp4":"ac7a4f82a8ab",
   "ex-abrollstand.jpg":"e76d575fe965",
-  "ex-archerpushup.jpg":"4123d65c78c9",
+  "ex-archerpushup.jpg":"c623a667b115",
   "ex-asiansquat.jpg":"ea4ec0ffe9fd",
   "ex-atomicpushup.jpg":"f6189368dcc3",
   "ex-atomicpushup.mp4":"f4215e519ee0",
@@ -259,7 +259,7 @@ const MEDIA_REV = {
   "ex-deadbug.mp4":"a43109fa49cd",
   "ex-deadhang.jpg":"2340d387d9cc",
   "ex-declinepushup.jpg":"6e0aef5eb646",
-  "ex-diamondpushup.jpg":"eb9844ea64df",
+  "ex-diamondpushup.jpg":"4123d65c78c9",
   "ex-dipknee.jpg":"38c1201039f4",
   "ex-dips.jpg":"ea456a4a3991",
   "ex-dragonflag.jpg":"a4f567dd0558",
@@ -419,7 +419,7 @@ const MEDIA_REV = {
   "ex-skaterground.jpg":"3e246a45d060",
   "ex-skip.jpg":"c35f3b60fcf2",
   "ex-slrdl.jpg":"f1406d47a784",
-  "ex-spidermanpushup.jpg":"c623a667b115",
+  "ex-spidermanpushup.jpg":"eb9844ea64df",
   "ex-splitjump.jpg":"1d3dd62336f1",
   "ex-splitsquat.jpg":"8bd940907dee",
   "ex-sprawl.jpg":"582a101ecddd",
