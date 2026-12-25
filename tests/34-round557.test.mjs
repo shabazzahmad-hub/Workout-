@@ -15,6 +15,9 @@ import { serve, launch, suite, seedAthlete, waitForBoot, ROOT } from './lib/harn
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const LOOKS = ['olive', 'blackred'];
+/* The camouflage three (v573) go through every part but C, which is suite 38's. */
+const CAMO = ['camowinter', 'camodesert', 'camojungle'], ALL = [...LOOKS, ...CAMO];
+const NAME = { olive: 'Olive & Brass', blackred: 'Black & Red', camowinter: 'Winter Warfare', camodesert: 'Desert Warfare', camojungle: 'Jungle Warfare' };
 
 /* A made-up athlete with enough behind them that every chart, note and badge
    has something to draw. */
@@ -51,7 +54,7 @@ export const SWEEP = `window.__sweep = (rootSel) => {
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
   const COL = /(?:rgba?|hsla?|color|oklab|oklch|lab|lch)\\([^()]*\\)|#[0-9a-f]{3,8}/gi;
   const PHOTO = '.herophoto,.pl-ring,.emblem,.splash,.daypick .x';
-  const seen = new Map(), out = []; let n = 0;
+  const seen = new Map(), out = [], loose = []; let n = 0;
   const w = document.createTreeWalker(document.querySelector(rootSel), NodeFilter.SHOW_TEXT);
   while (w.nextNode()) {
     const s = w.currentNode.data.trim(), el = w.currentNode.parentElement;
@@ -62,15 +65,21 @@ export const SWEEP = `window.__sweep = (rootSel) => {
     n++;
     /* From the element up to the page: paint the stack back to front. */
     const chain = []; for (let e = el; e; e = e.parentElement) chain.unshift(e);
-    let backs = [[255, 255, 255, 1]], fade = 1, photo = false;
+    let backs = [[255, 255, 255, 1]], fade = 1, photo = false, camo = false;
     for (const e of chain) {
       const c = e === el ? cs : getComputedStyle(e);
       const flat = rgba(c.backgroundColor); backs = backs.map(b => over(flat, b));
-      if (flat[3] > .99) fade = 1;
+      if (flat[3] > .99) { fade = 1; photo = camo = false; }
       fade *= +c.opacity;
       if (c.backgroundImage !== 'none') {
-        if (/url\\(/.test(c.backgroundImage)) { photo = true; continue; }
-        const stops = (c.backgroundImage.match(COL) || []).map(rgba);
+        let img = c.backgroundImage;
+        /* A camouflage tile is not a photograph: its tones are written in it, so
+           the word is measured against every one of them (v573). */
+        const tile = img.match(/url\\("data:image\\/svg[^"]*"\\)/);
+        if (tile) { backs = [...new Set(decodeURIComponent(tile[0]).match(/#[0-9a-f]{6}/gi))].map(rgba); camo = true; img = img.replace(tile[0], ''); }
+        if (/url\\(/.test(img)) { photo = true; continue; }
+        const stops = (img.match(COL) || []).map(rgba);
+        if (stops.length && stops.every(x => x[3] > .69)) camo = false;
         /* A radial glow behind a whole screen is a tint, and fades to nothing. */
         const next = []; for (const st of stops) for (const b of backs) next.push(over(st, b));
         backs = next.length ? next.slice(0, 48) : backs;
@@ -78,6 +87,7 @@ export const SWEEP = `window.__sweep = (rootSel) => {
       }
     }
     if (photo) continue;
+    if (camo) loose.push(s.slice(0, 50) + ' | ' + el.tagName + '.' + String(el.className.baseVal ?? el.className) + ' < ' + el.parentElement.tagName + '.' + String(el.parentElement.className.baseVal ?? el.parentElement.className) + '#' + el.parentElement.id);
     const svg = el instanceof SVGElement, fg = rgba(svg ? cs.fill : cs.color);
     const worst = Math.min(...backs.map(b => ratio(over(fg, b, fade), b)));
     const px = parseFloat(cs.fontSize), big = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 700);
@@ -94,7 +104,7 @@ export const SWEEP = `window.__sweep = (rootSel) => {
     const c = getComputedStyle(el), p = [c.backgroundColor, c.backgroundImage, c.borderTopWidth === '0px' ? '' : c.borderTopColor, c.color].join(' ');
     const hit = NAVY.find(x => new RegExp('rgba?[(]' + x + '[,)]').test(p)); if (hit) old.push(el.tagName + '.' + String(el.className.baseVal ?? el.className) + ' ' + hit);
   }
-  return { n, out, old: [...new Set(old)] };
+  return { n, out, old: [...new Set(old)], loose };
 };`;
 
 /* Everything an athlete can be looking at. [name, root, open, close] */
@@ -146,7 +156,7 @@ export default async function run() {
       bar: document.querySelector('meta[name="theme-color"]').content,
       parts: ['hero anterior', 'hero rest', 'note fire', 'note warn', 'btn primary', 'logo', 'pill', 'chip on', 'tag chest', 'ex-check'].map(el) };
   }, [Object.keys(OLD.base), ACC]);
-  t.eq('the picker offers six schemes, the older four first', await page.evaluate(() => Object.keys(THEMES)), ['mint', 'ember', 'ion', 'ice', ...LOOKS]);
+  t.eq('the picker offers nine schemes, the older four first', await page.evaluate(() => Object.keys(THEMES)), ['mint', 'ember', 'ion', 'ice', ...ALL]);
   const first = {};
   for (const k of ['mint', 'ember', 'ion', 'ice']) {
     await page.evaluate(k => setTheme(k), k); first[k] = await paint();
@@ -154,7 +164,7 @@ export default async function run() {
     t.eq(k + ' paints the same accent as before', first[k].acc, OLD[k]);
     t.eq(k + ' is not a look, and the status bar is the usual navy', [first[k].look, first[k].bar], [null, '#0b1020']);
   }
-  for (const L of LOOKS) {
+  for (const L of ALL) {
     await page.evaluate(k => setTheme(k), L); const on = await paint();
     t.ok(L + ': guard, it changes the backgrounds, the cards and the text', ['--bg', '--bg2', '--card', '--card2', '--ink', '--gold', '--pink'].every(p => on.base[p] !== OLD.base[p]), on.base);
     t.eq(L + ': the status bar matches its background', on.bar, on.base['--bg'], on);
@@ -165,14 +175,14 @@ export default async function run() {
   }
 
   /* ===================== B. the choice ===================== */
-  for (const L of LOOKS) {
+  for (const L of ALL) {
     await page.evaluate(() => { setTheme('mint'); go('guide'); });
     const tap = await page.evaluate(L => {
       const b = [...document.querySelectorAll('#v-guide .themechip')].find(x => x.textContent === THEMES[L].name); if (!b) return null;
       b.click(); const now = [...document.querySelectorAll('#v-guide .themechip')].filter(x => (x.getAttribute('onclick') || '').includes('setTheme'));
       return { look: document.documentElement.getAttribute('data-look'), saved: STATE.settings.theme, on: now.filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.textContent) };
     }, L);
-    t.eq(L + ': a tap in Settings turns it on and marks it', tap, { look: L, saved: L, on: [L === 'olive' ? 'Olive & Brass' : 'Black & Red'] });
+    t.eq(L + ': a tap in Settings turns it on and marks it', tap, { look: L, saved: L, on: [NAME[L]] });
     await wait(400);
     await page.reload({ waitUntil: 'domcontentloaded' }); await waitForBoot(page);
     await page.evaluate(() => { window.confirm = () => true; });
@@ -239,8 +249,8 @@ export default async function run() {
       o[L] = { accent: Object.fromEntries(S.map(s => [s, Math.min(...A.map(a => gap(a, s)))])), warnVsError: gap('var(--gold)', 'var(--pink)') };
       go('guide'); const del = [...document.querySelectorAll('#v-guide button')].find(b => /openErase/.test(b.getAttribute('onclick') || '')), pri = document.createElement('button'); pri.className = 'btn primary'; document.body.appendChild(pri);
       o[L].del = gap(getComputedStyle(del).color, 'var(--fire)'); o[L].filled = getComputedStyle(del).backgroundImage !== getComputedStyle(pri).backgroundImage; pri.remove(); }
-    setTheme('ember'); const em = getComputedStyle(document.documentElement).getPropertyValue('--fire'); setTheme('blackred'); o.ember = gap(em, 'var(--fire)'); return o; }, LOOKS);
-  for (const L of LOOKS) {
+    setTheme('ember'); const em = getComputedStyle(document.documentElement).getPropertyValue('--fire'); setTheme('blackred'); o.ember = gap(em, 'var(--fire)'); return o; }, ALL);
+  for (const L of ALL) {
     t.ok(L + ': an error, a warning, a success and a middling score each stand apart from the accent', Object.values(hues[L].accent).every(v => v >= 25), hues[L]);
     t.ok(L + ': a warning stands apart from an error, and delete from the accent', hues[L].warnVsError >= 25 && hues[L].del >= 25 && hues[L].filled, hues[L]);
   }
@@ -253,7 +263,7 @@ export default async function run() {
       const c = [...document.querySelectorAll('#v-guide .themechip')].filter(x => (x.getAttribute('onclick') || '').includes('setTheme')).map(x => x.getBoundingClientRect());
       o.push({ v, n: c.length, out: c.filter(r => r.left < 0 || r.right > innerWidth).length, short: c.filter(r => r.height < 40).length }); }
       STATE.settings.textScale = 1; applyTextScale(); return o; });
-    t.ok('all six chips are on a ' + w + ' px screen and big enough to tap', f.every(x => x.n === 6 && !x.out && !x.short), f);
+    t.ok('all nine chips are on a ' + w + ' px screen and big enough to tap', f.every(x => x.n === 9 && !x.out && !x.short), f);
   }
 
   t.ok('the round ships as v557 or later', +(/const APP_VERSION='(\d+)'/.exec(SRC) || [])[1] >= 557);
