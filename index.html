@@ -15290,7 +15290,7 @@ function _saveCoachQ(){
 }
 /* The workout in hand is over. Whoever was dealt and never heard is next again. */
 function _autoClear(){
-  const Q=coachQueue();
+  const Q=coachQueue();if(!_autoMap.size)return;   // nothing in hand, nothing to write: an erase leaves no new key
   [..._autoMap.values()].filter(e=>!e.h).reverse().forEach(e=>{
     const i=Q.r.lastIndexOf(e.id);if(i>=0)Q.r.splice(i,1);
     Q.q.unshift(e.id);});
