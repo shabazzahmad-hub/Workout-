@@ -126,29 +126,47 @@ export default async function run() {
 
   /* ===================== B. a year of "surprise me" ===================== */
   {
-    const code = pick(JS, ['COACH_QUEUE_KEY', 'AUTO_REST_OF', 'AUTO_KEEP_MS', '_autoMap', '_autoAt', 'coachQueue', '_shuffledCoaches', 'dealCoach', '_autoFor', 'voiceCovers']);
-    const disk = new Map();
-    const boot = () => { const c = vm.createContext({ Math, Map, Date, JSON, Object, Array, parseInt, STORE_KEY: 'x', _jsonSafe: JSON.parse,
+    const code = pick(JS, ['COACH_QUEUE_KEY', 'AUTO_REST_OF', 'AUTO_KEEP_MS', 'AUTO_LOG', '_autoMap', '_autoAt', '_autoStale', 'coachQueue', '_saveCoachQ', '_autoClear',
+      '_shuffledCoaches', 'dealCoach', '_autoId', 'rollAutoPersona', '_autoNow', '_autoFor', 'autoRoll', 'voiceAhead', 'precacheSession', 'voiceCovers']);
+    /* The app's own calls, on a clock this test winds: a phone that sleeps between
+       workouts is the point of half of these rules (v571). */
+    let clock = Date.UTC(2027, 0, 1), disk = new Map();
+    const Clock = class extends Date { static now() { return clock; } };
+    const lib = new vm.Script('const COACHES=' + JSON.stringify(V.order.map(id => ({ id }))) + ',VOICE_ORDER=' + JSON.stringify(V.order) + ',VOICE_COVER=' + JSON.stringify(V.cover)
+      + ',STATE={settings:{coach:"auto"}};let _vNow="";const _exKeyOf=x=>x||"",voicePrep=()=>{},currentPersona=()=>null;\n' + code
+      + '\nglobalThis.app={start:k=>{autoRoll(k);return _autoId},rest:()=>{autoRoll("");return _autoId},next:voiceAhead,open:(l,same)=>precacheSession(l.map(k=>({exId:k})),same),covers:voiceCovers,deal:dealCoach,queue:coachQueue,rests:AUTO_REST_OF}');
+    const boot = () => { const c = vm.createContext({ Math, Map, Date: Clock, JSON, Object, Array, String, parseInt, isFinite, STORE_KEY: 'x', _jsonSafe: JSON.parse,
       localStorage: { getItem: k => disk.has(k) ? disk.get(k) : null, setItem: (k, v) => disk.set(k, v) } });
-      vm.runInContext('const COACHES=' + JSON.stringify(V.order.map(id => ({ id }))) + ',VOICE_ORDER=' + JSON.stringify(V.order) + ',VOICE_COVER=' + JSON.stringify(V.cover) + ';\n' + code, c); return c; };
-    const keys = Object.keys(V.cover), some = n => { const a = [...keys], o = []; while (n--) o.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]); return o; };
-    const seq = [], n = {}; let split = 0, wrong = 0, firsts = new Set();
-    for (let day = 0; day < 365; day++) {
-      let c = boot(); const plan = some(14);
-      plan.forEach((k, i) => {
-        if (i && Math.random() < 0.03) c = boot();                 // closed and reopened mid-workout
-        const deal = q => vm.runInContext('_autoFor(' + JSON.stringify(q) + ')', c);
-        const who = deal(k); if (plan[i + 1]) deal(plan[i + 1]);   // the next one is dealt while this one trains
-        if (deal(k) !== who || deal(k) !== who) split++;
-        if (!vm.runInContext('voiceCovers(' + JSON.stringify(who) + ',' + JSON.stringify(k) + ')', c)) wrong++;
-        if (!i) firsts.add(who);
-        seq.push(who); n[who] = (n[who] || 0) + 1;
-      });
-    }
+      lib.runInContext(c); return c.app; };
+    const MIN = 60000, keys = Object.keys(V.cover), some = n => { const a = [...keys], o = []; while (n--) o.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]); return o; };
+    /* `shut` of all exercises are interrupted: the app is closed, for a minute or for
+       most of an hour, and the workout picked up where it was left. */
+    const live = (days, shut) => {
+      const o = { seq: [], n: {}, split: 0, wrong: 0, firsts: new Set(), shuts: 0 };
+      for (let day = 0; day < days; day++) {
+        clock += 1440 * MIN; let app = boot(); const plan = some(14); app.open(plan);
+        plan.forEach((k, i) => {
+          const at = Math.random() < shut ? Math.floor(Math.random() * 3) : -1, heard = new Set();
+          for (let set = 0; set < 3; set++) {
+            if (set === at && (i || set)) { o.shuts++; clock += (Math.random() < 0.2 ? 50 : 1) * MIN; app = boot(); app.open(plan.slice(i), true); }
+            heard.add(app.start(k)); if (plan[i + 1]) app.next(plan[i + 1]);   // the next one is dealt while this one trains
+            clock += MIN; heard.add(app.rest()); clock += MIN;
+          }
+          const who = [...heard][0]; if (heard.size > 1) o.split++;
+          if (!app.covers(who, k)) o.wrong++;
+          if (!i) o.firsts.add(who);
+          o.seq.push(who); o.n[who] = (o.n[who] || 0) + 1;
+        });
+      }
+      o.twice = o.seq.filter((x, i) => x === o.seq[i - 1]).length;
+      o.soon = o.seq.filter((x, i) => o.seq.slice(Math.max(0, i - 6), i).includes(x)).length;
+      return o;
+    };
+    const { seq, n, split, wrong, firsts, twice, soon } = live(365, 0.03);
     const fair = seq.length / V.order.length, counts = V.order.map(id => n[id] || 0);
     t.eq('B1 one exercise keeps one coach through its sets', split, 0);
-    t.eq('B2 never the same coach twice running', seq.filter((x, i) => x === seq[i - 1]).length, 0);
-    t.eq('B3 nor again within six exercises', seq.filter((x, i) => seq.slice(Math.max(0, i - 6), i).includes(x)).length, 0);
+    t.eq('B2 never the same coach twice running', twice, 0);
+    t.eq('B3 nor again within six exercises', soon, 0);
     t.ok('B4 over a year every coach comes up about as often as the next', Math.min(...counts) > fair * 0.85 && Math.max(...counts) < fair * 1.15, { fair, least: Math.min(...counts), most: Math.max(...counts) });
     t.ok('B5 closing the app does not restart the order: the day opens with anyone', firsts.size > V.order.length * 0.9, firsts.size);
     t.eq('B6 always someone who has recorded that exercise', wrong, 0);
@@ -156,8 +174,42 @@ export default async function run() {
     t.ok('B7 and nobody is left out for weeks', longest < V.order.length * 6, longest);
     /* a queue somebody mangled is dealt afresh rather than throwing */
     for (const junk of ['{', '[]', '{"q":["nobody",7,null],"r":"x"}']) {
-      disk.set('x.coachQueue', junk); let who = null; try { who = vm.runInContext('dealCoach("")', boot()); } catch (e) {}
+      disk.set('x.coachQueue', junk); let who = null; try { who = boot().deal(''); } catch (e) {}
       t.ok('B8 a damaged queue still deals a real coach: ' + junk, V.order.includes(who), who);
+    }
+
+    /* CLOSED AND REOPENED (v571). The next exercise's coach is dealt while this one
+       trains. That deal used to die with the page and leave its mark behind: the coach
+       nobody heard sat in the resting list, a new one was dealt in his place, and an
+       exercise with six coaches to choose from could be given one of the last six.
+       Rare in a year of one-in-thirty closings, so here one exercise in three is. */
+    const hard = live(730, 0.33), even = V.order.map(id => hard.n[id] || 0), mean = hard.seq.length / V.order.length;
+    t.ok('B9 guard: the app really was closed, over and over', hard.shuts > 2500, hard.shuts);
+    t.eq('B9 however often the app is closed, nobody comes back within six exercises', { soon: hard.soon, twice: hard.twice }, { soon: 0, twice: 0 });
+    t.eq('B9 and an exercise keeps its coach through it, rests included', hard.split, 0);
+    t.ok('B9 and everyone still gets the same share of the work', Math.min(...even) > mean * 0.95 && Math.max(...even) < mean * 1.05, { mean, least: Math.min(...even), most: Math.max(...even) });
+    {
+      disk = new Map(); const P = some(5); let app = boot(); app.open(P);
+      const now = app.start(P[0]); app.next(P[1]); const ahead = JSON.parse(disk.get('x.coachQueue')).r.slice(-1)[0];
+      clock += 5 * MIN; app = boot();
+      t.eq('B10 reopened five minutes later, the rest goes on in the same voice', app.rest(), now);
+      app.open(P, true);
+      t.eq('B10 the exercise has the coach it had', app.start(P[0]), now);
+      t.eq('B10 and the next has the one who was waiting for it', app.start(P[1]), ahead);
+      app.next(P[2]); const waiting = app.queue().r.slice(-1)[0];
+      clock += 1440 * MIN; app = boot(); app.open([P[3]]);
+      const Q = app.queue();
+      t.ok('B11 a new day: the coach who was dealt and never heard is not counted as heard', Q.r.slice(0, -1).indexOf(waiting) < 0, { waiting, r: Q.r });
+      t.ok('B11 and is first in line', Q.r.slice(-1)[0] === waiting || Q.q[0] === waiting, { waiting, r: Q.r, q: Q.q.slice(0, 3) });
+      t.ok('B11 while the ones who were heard still rest', Q.r.includes(now) && Q.r.includes(ahead), Q.r);
+      disk = new Map(); app = boot(); const many = some(20); app.open(many.slice(0, 1));
+      many.slice(0, 10).forEach(k => app.start(k)); const spoke = app.queue().r.slice(-app.rests); many.slice(10, 14).forEach(k => app.next(k));
+      clock += 1440 * MIN; app = boot(); app.open([]);
+      t.eq('B11 however many were waiting, the last eight heard are the eight who rest', app.queue().r.slice(-app.rests), spoke);
+      for (const m of ['"x"', '[["' + P[0] + '","nobody",1],[7,"viking",1],null,"q",{}]', '{"a":1}']) {
+        disk.set('x.coachQueue', '{"q":[],"r":[],"m":' + m + ',"at":' + clock + ',"now":"nobody"}'); let who = null; try { const a = boot(); a.next(P[0]); who = a.start(P[0]); } catch (e) { who = String(e); }
+        t.ok('B12 a damaged workout in hand is dealt afresh: ' + m, V.order.includes(who), who);
+      }
     }
   }
 
@@ -264,12 +316,35 @@ export default async function run() {
   t.eq('D5 a coach picked by name is the only one heard', d.fixed, ['viking']);
   t.eq('D6 and is helped only by a voice of the same kind', d.standIn, 0);
   await page.reload({ waitUntil: 'networkidle' }); await waitForBoot(page);
-  const d2 = await page.evaluate(q0 => { const Q = coachQueue(), was = JSON.parse(q0); const o = { same: JSON.stringify(Q) === JSON.stringify(was) };
-    STATE.settings.coach = 'auto'; const next = dealCoach(''); o.fresh = !was.r.includes(next);
+  const d2 = await page.evaluate(q0 => { const Q = coachQueue(), was = JSON.parse(q0); const o = { same: Q.q.length > 0 && JSON.stringify([Q.q, Q.r]) === JSON.stringify([was.q, was.r]) };
+    STATE.settings.coach = 'auto'; const next = dealCoach(''); o.fresh = !was.r.slice(-AUTO_REST_OF).includes(next);
     doRestart(); o.afterRestart = JSON.stringify(coachQueue().r).includes(next); o.stillDeals = !!currentPersona(); return o; }, d.queue);
   t.ok('D7 closing and opening the app carries the order on', d2.same && d2.fresh, d2);
   t.ok('D8 and so does restarting from Day 1', d2.afterRestart && d2.stillDeals, d2);
   t.eq('no page errors', page.errs, []);
+  /* The phone closes the app in the middle of the third exercise (v571). "Pick up where
+     I left off" opened at the first exercise and moved the pointer afterwards, so its
+     name and photo stayed on screen and the coach changed. */
+  {
+    const p = await newPage(); await seedAthlete(p);
+    const shown = () => { const m = PLAYER.items[PLAYER.i], x = PLAYER.items[PLAYER.i + 1]; return { i: PLAYER.i, coach: currentPersona().id, next: _autoFor(_exKeyOf(x.exId)), named: document.querySelector('#plBody .pl-name').textContent === EX[m.exId].name, first: m.exId === PLAYER.items[0].exId }; };
+    const was = await p.evaluate(async src => {
+      STATE.settings.coach = 'auto'; STATE.settings.voice = false; openPlayer(); PLAYER.i = 2; PLAYER.setsDone = 5; plEnterReady(); plEnterWork(); save();
+      await new Promise(r => setTimeout(r, 300)); return Object.assign(eval('(' + src + ')')(), { crumb: STATE._plResume && STATE._plResume.i }); }, shown.toString());
+    t.ok('D9 guard: the third exercise was under way', was.crumb === 2 && was.named && !was.first, was);
+    await p.reload({ waitUntil: 'networkidle' }); await waitForBoot(p);
+    const is = await p.evaluate(async src => { resumeSession(); const now = eval('(' + src + ')')(); const o = Object.assign(now, { sets: PLAYER.setsDone, phase: PLAYER.phase, running: !!PLAYER.tid });
+      plClear(); plEnterWork(); o.work = PLAYER.phase; o.workNamed = document.querySelector('#plBody .pl-name').textContent === EX[PLAYER.items[2].exId].name; playerTeardown(); return o; }, shown.toString());
+    t.ok('D9 picked up again, the screen names the exercise they stopped on', is.i === 2 && is.named && is.workNamed && is.sets === 5, is);
+    t.ok('D9 it counts them in and starts', is.phase === 'ready' && is.running && is.work === 'work', is);
+    t.eq('D9 with the coach they had, and the next one still waiting', [is.coach, is.next], [was.coach, was.next]);
+    const fresh = await p.evaluate(() => { openPlayer(); const o = { i: PLAYER.i, sets: PLAYER.setsDone }; playerTeardown(); return o; });
+    t.eq('D9 a workout started afresh still starts at the first exercise', fresh, { i: 0, sets: 0 });
+    const gone = await p.evaluate(() => { openPlayer(); playerTeardown(); const a = JSON.parse(localStorage.getItem(COACH_QUEUE_KEY)).m.length; clearTabScratch(); return [a > 0, JSON.parse(localStorage.getItem(COACH_QUEUE_KEY)).m.length]; });
+    t.eq('D10 erasing everything leaves no list of exercises beside the queue', gone, [true, 0]);
+    t.eq('D9 no page errors', p.errs, []);
+    await p.context().close();
+  }
 
   /* ===================== E. the retired voice ===================== */
   for (const [f, s] of [['index.html', SRC], ['sw.js', SW], ['privacy.html', fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8')], ['terms.html', fs.readFileSync(path.join(ROOT, 'terms.html'), 'utf8')]]) {
