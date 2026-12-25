@@ -692,7 +692,7 @@
    returned silently, for many versions. Updates still arrived through the
    service worker, which is why nothing looked wrong. Suite 25 pins the line
    inside the first 64 KB of the PUBLISHED file. */
-const APP_VERSION='570';
+const APP_VERSION='571';
 /* =========================================================================
    CoreForge — 378-session full-body training PWA (54 weeks at seven a week,
      76 at the wizard's five-day floor — programWeeks() is the only answer)
@@ -9590,11 +9590,15 @@ function openPlayer(opts){
     sess=buildSession(STATE.progressPtr);items=[...sess.main,sess.finisher];
   }
   if(!items.length)return;
+  /* PICKED UP PART-WAY (v571). resumeSession() used to open at exercise 1 and move
+     the pointer afterwards: the first two exercises were dealt a coach each, and
+     the name and photo on screen stayed the first exercise's. Open where they stopped. */
+  const _at=(!free&&opts&&opts.at>0&&opts.at<items.length)?Math.floor(opts.at):0,_same=!free&&!!opts&&'at' in opts;
   // clear any interval still owned by a previous start — reassigning the global
   // would orphan it, and orphans keep mutating the CURRENT session (clock runs 2x).
   plClear();
   const _tempo=repTempoSetting();
-  PLAYER={sess,items,i:0,s:0,phase:null,running:true,tid:null,remain:0,total:0,repN:0,elapsed:0,setsDone:0,pendingNext:false,free,
+  PLAYER={sess,items,i:_at,s:0,phase:null,running:true,tid:null,remain:0,total:0,repN:0,elapsed:0,setsDone:_same?Math.max(0,+opts.setsDone||0):0,pendingNext:false,free,
     bmqKey:(opts&&free&&BMQ_KEYS.includes(opts.bmqKey))?opts.bmqKey:null,
     tempo:_tempo,
     t0:monoNow(),pausedMs:0,pauseAt:null,budget:plBudgetMin(items,_tempo),overNudged:false,lastPauseNudge:0,
@@ -9622,7 +9626,7 @@ function openPlayer(opts){
      The if(PLAYER) guard is _runHiit()'s, for its reason: a quit inside this
      tick must not leave a stray entry behind for a player that is gone. */
   pushOverlayState({cf:'player'},()=>!!PLAYER,()=>{if(PLAYER)PLAYER.hist=1;});
-  primeVoice();precacheSession(items);beatStart();
+  primeVoice();precacheSession(items.slice(_at),_same);beatStart();
   plClockStart();
   plEnterReady(true);
 }
@@ -15244,9 +15248,16 @@ function assessCoachId(){
        fresh shuffle BEHIND what is left, so a coach still waiting is always nearer
        the front than one just heard. A coach with no recording of the exercise is
        passed over and keeps his place;
-     - closing the app does not reshuffle. The queue lives in its own key, outside
-       STATE: it is about this phone, so a restored backup, a restart from Day 1 or
-       an erase has nothing to say about it. It used to live in memory, so every
+     - closing the app does not reshuffle, and nobody loses a turn by it (v571).
+       The next exercise's coach is dealt while this one trains, so the workout in
+       hand (`m`, `now`, `at`) is kept with the queue: come back within
+       AUTO_KEEP_MS and the same coaches are waiting. Later than that, or in a new
+       session, a coach dealt but never HEARD goes back to the front of the queue
+       and out of the resting list, where he was pushing out someone who really
+       had just spoken;
+     - the queue lives in its own key, outside STATE: it is about this phone, so a
+       restored backup, a restart from Day 1 or an erase has nothing to say about it
+       (an erase does drop the workout in hand, which names exercises). It used to live in memory, so every
        launch dealt a new shuffle and yesterday's coaches came straight back while
        others went unheard for weeks;
      - two exercises in a row never get the same coach, nor anyone from the last few;
@@ -15257,13 +15268,33 @@ function assessCoachId(){
 const COACH_QUEUE_KEY=STORE_KEY+'.coachQueue';
 const AUTO_REST_OF=8;              // sit out this many deals before coming back
 const AUTO_KEEP_MS=20*60*1000;     // an exercise left this long ago starts afresh
-const _autoMap=new Map();          // exercise -> the coach it was dealt
+const AUTO_LOG=AUTO_REST_OF*2;     // deals remembered: spares for the ones handed back
+const _autoMap=new Map();          // exercise -> {id: the coach it was dealt, h: has he been heard}
 let _autoAt=0,_coachQ=null;
+function _autoStale(){return !(Math.abs(Date.now()-_autoAt)<=AUTO_KEEP_MS);}
 function coachQueue(){
   if(_coachQ)return _coachQ;
   let o=null;try{o=_jsonSafe(localStorage.getItem(COACH_QUEUE_KEY)||'null');}catch(e){}
   const real=a=>(Array.isArray(a)?a:[]).filter(id=>COACHES.some(c=>c.id===id));
-  return _coachQ={q:real(o&&o.q).slice(0,COACHES.length*2),r:real(o&&o.r).slice(-AUTO_REST_OF)};
+  _coachQ={q:real(o&&o.q).slice(0,COACHES.length*2),r:real(o&&o.r).slice(-AUTO_LOG)};
+  if(o&&typeof o.at==='number'&&isFinite(o.at)&&!_autoMap.size){
+    _autoAt=o.at;
+    (Array.isArray(o.m)?o.m:[]).slice(-60).forEach(e=>{if(Array.isArray(e)&&typeof e[0]==='string'&&real([e[1]]).length)_autoMap.set(e[0],{id:e[1],h:e[2]===1});});
+    if(!_autoId&&!_autoStale())_autoId=real([o.now])[0]||null;   // the voice a rest carries on in
+  }
+  return _coachQ;
+}
+function _saveCoachQ(){
+  const Q=coachQueue(),m=[..._autoMap].map(([k,e])=>[k,e.id,e.h?1:0]);
+  try{localStorage.setItem(COACH_QUEUE_KEY,JSON.stringify({q:Q.q,r:Q.r,m:m,at:_autoAt,now:_autoId}));}catch(e){}
+}
+/* The workout in hand is over. Whoever was dealt and never heard is next again. */
+function _autoClear(){
+  const Q=coachQueue();
+  [..._autoMap.values()].filter(e=>!e.h).reverse().forEach(e=>{
+    const i=Q.r.lastIndexOf(e.id);if(i>=0)Q.r.splice(i,1);
+    Q.q.unshift(e.id);});
+  _autoMap.clear();_saveCoachQ();
 }
 function _shuffledCoaches(){
   const a=COACHES.map(c=>c.id);
@@ -15271,19 +15302,19 @@ function _shuffledCoaches(){
   return a;
 }
 function dealCoach(key){
-  const Q=coachQueue(),last=Q.r[Q.r.length-1];
+  const Q=coachQueue(),rest=Q.r.slice(-AUTO_REST_OF),last=rest[rest.length-1];
   if(Q.q.length<COACHES.length/2)Q.q=Q.q.concat(_shuffledCoaches());
   const can=id=>id!==last&&voiceCovers(id,key),find=f=>Q.q.findIndex(f);
-  const rested=id=>can(id)&&Q.r.indexOf(id)<0;
+  const rested=id=>can(id)&&rest.indexOf(id)<0;
   let i=find(rested);
   if(i<0){Q.q=Q.q.concat(_shuffledCoaches());i=find(rested);}
   // everyone who has this move recorded spoke lately: take whoever has rested the longest
-  if(i<0){const far=Q.r.find(can);if(far)i=find(id=>id===far);}
+  if(i<0){const far=rest.find(can);if(far)i=find(id=>id===far);}
   if(i<0)i=find(can);
   if(i<0)i=Math.max(0,find(id=>id!==last));
   const id=Q.q.splice(i,1)[0];
-  Q.r=Q.r.concat(id).slice(-AUTO_REST_OF);
-  try{localStorage.setItem(COACH_QUEUE_KEY,JSON.stringify(Q));}catch(e){}
+  Q.r=Q.r.concat(id).slice(-AUTO_LOG);
+  _saveCoachQ();
   return id;
 }
 let _autoId=null;
@@ -15313,17 +15344,21 @@ function _bagNext(key,n){
   }
   const i=b.items.shift();b.last=i;return i;
 }
-function rollAutoPersona(){_autoId=dealCoach('');return _autoId;}
+function rollAutoPersona(){_autoId=dealCoach('');_saveCoachQ();return _autoId;}
+function _autoNow(){if(!_autoId)coachQueue();return _autoId||rollAutoPersona();}
 function _exKeyOf(x){
   if(typeof x==='string')return x.slice(0,2)==='f-'?x:x?'x-'+x:'';
   if(!x||typeof x!=='object')return '';
   const k=Object.keys(EX).find(q=>EX[q]===x);return k?'x-'+k:'';
 }
-function _autoFor(key){
-  const now=Date.now();if(now-_autoAt>AUTO_KEEP_MS)_autoMap.clear();_autoAt=now;
-  let id=_autoMap.get(key);
-  if(!id){id=dealCoach(key);_autoMap.set(key,id);}
-  return id;
+/* `heard` when the exercise is starting; without it he is only being got ready. */
+function _autoFor(key,heard){
+  coachQueue();if(_autoStale())_autoClear();_autoAt=Date.now();
+  let e=_autoMap.get(key);
+  if(!e){e={id:dealCoach(key),h:false};_autoMap.set(key,e);}
+  if(heard){e.h=true;_autoId=e.id;}
+  _saveCoachQ();
+  return e.id;
 }
 /* An exercise is starting: give it its coach. Call at every timer start, with the
    exercise (its key or the EX row) or a stretch from voiceFlowKey(). Nothing passed
@@ -15332,8 +15367,8 @@ function autoRoll(x,label){
   const key=_exKeyOf(x);
   if(key)_vNow=key;
   const auto=STATE.settings.coach==='auto';
-  if(auto&&(key||label))_autoId=_autoFor(key||'l-'+String(label).replace(/\d+/g,''));
-  else if(auto&&!_autoId)rollAutoPersona();
+  if(auto&&(key||label))_autoFor(key||'l-'+String(label).replace(/\d+/g,''),true);
+  else if(auto)_autoNow();
   const p=currentPersona();if(p)voicePrep(p.id,_vNow);
 }
 /* The exercise after this one: deal its coach now, so the files are here in time. */
@@ -15350,8 +15385,8 @@ function currentPersona(){
      first assessment and would pin this voice everywhere. */
   if(_bt){const p=COACHES.find(c=>c.id===assessCoachId());if(p)return p;}
   if(STATE.settings.coach==='auto'){
-    if(!_autoId)rollAutoPersona();
-    return COACHES.find(c=>c.id===_autoId)||COACHES[0];
+    const id=_autoNow();
+    return COACHES.find(c=>c.id===id)||COACHES[0];
   }
   return COACHES.find(c=>c.id===STATE.settings.coach)||COACHES[0];
 }
@@ -18070,10 +18105,12 @@ function _celebrateNow(list){
 }
 /* ============================ ENHANCEMENTS ============================ */
 /* #2 — A session is about to start: a clean slate of coaches, and the first two
-   exercises' recordings fetched while the get-ready is still counting. */
-function precacheSession(items){
+   exercises' recordings fetched while the get-ready is still counting. A session
+   picked up where it was left (`same`) keeps the coaches it had. */
+function precacheSession(items,same){
   try{
-    _autoMap.clear();
+    if(same){coachQueue();_autoAt=Date.now();}   // however long the phone was away
+    else _autoClear();
     (items||[]).slice(0,2).forEach(m=>voiceAhead(m&&m.exId));
   }catch(e){}
 }
@@ -18300,10 +18337,8 @@ function resumeBanner(){
 function resumeSession(){
   const r=resumeInfo();
   if(!r){plClearResume();render();return;}
-  openPlayer();
-  if(!PLAYER){toast('Could not reopen that session');return;}
-  PLAYER.i=r.i;PLAYER.s=0;PLAYER.setsDone=r.setsDone;
-  plEnterWork();
+  openPlayer({at:r.i,setsDone:r.setsDone});
+  if(!PLAYER)toast('Could not reopen that session');
 }
 function dismissResume(){plClearResume();toast('Starting fresh');render();}
 function driftBanner(){
@@ -20986,6 +21021,7 @@ function clearTabScratch(){
   try{_celebQ=[];}catch(e){}
   try{QUICK_ID=null;quickState={done:{}};}catch(e){}
   try{_lastSessionClock=null;}catch(e){}
+  try{_autoClear();}catch(e){}   // the exercises of the workout in hand
   try{_obBefore=null;_obReport=null;}catch(e){}
 }
 function activityScreenshot(){

@@ -24815,6 +24815,14 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - **Auto is a queue in its own storage key** (`COACH_QUEUE_KEY`), outside STATE, so it
   outlives a restart, a backup and an app close. `autoRoll(exercise)` at every
   timer start; nothing passed means a rest, which keeps the coach.
+- **A coach DEALT is not a coach HEARD (v571).** `voiceAhead()` deals the next
+  exercise's coach early, so closing the app mid-workout used to waste a turn: he sat
+  in the resting list unheard, and a six-coach exercise could repeat one of the last
+  six. The workout in hand is now saved beside the queue (`m`, `at`, `now`), and
+  `_autoClear()` hands anyone unheard back to the front. "Pick up where I left off"
+  opens AT the exercise (`openPlayer({at})`); it used to open at the first one, which
+  dealt two more coaches and left the wrong name and photo on screen. Suite 37 B9 to
+  B12 and D9 hold all of it, on a clock the test winds.
 - `dropOldVoice()` and `scrubOldVoice()` delete the retired Azure fields wherever an
   old state arrives from. Keep them: old backups still carry them.
 - The harness serves the page WITHOUT recordings unless a suite passes
