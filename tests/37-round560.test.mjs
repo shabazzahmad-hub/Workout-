@@ -316,7 +316,7 @@ export default async function run() {
   t.eq('D5 a coach picked by name is the only one heard', d.fixed, ['viking']);
   t.eq('D6 and is helped only by a voice of the same kind', d.standIn, 0);
   await page.reload({ waitUntil: 'networkidle' }); await waitForBoot(page);
-  const d2 = await page.evaluate(q0 => { const Q = coachQueue(), was = JSON.parse(q0); const o = { same: JSON.stringify(Q) === JSON.stringify(was) };
+  const d2 = await page.evaluate(q0 => { const Q = coachQueue(), was = JSON.parse(q0); const o = { same: Q.q.length > 0 && JSON.stringify([Q.q, Q.r]) === JSON.stringify([was.q, was.r]) };
     STATE.settings.coach = 'auto'; const next = dealCoach(''); o.fresh = !was.r.slice(-AUTO_REST_OF).includes(next);
     doRestart(); o.afterRestart = JSON.stringify(coachQueue().r).includes(next); o.stillDeals = !!currentPersona(); return o; }, d.queue);
   t.ok('D7 closing and opening the app carries the order on', d2.same && d2.fresh, d2);
