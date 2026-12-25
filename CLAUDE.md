@@ -24876,6 +24876,11 @@ three keys start with `camo`, so `[data-look^="camo"]` is the rule they share.
 - **The patterns are ours**, drawn from noise and kept inline as SVG tiles
   (`--camo-winter`, `--camo-desert`, `--camo-jungle`). No army's issued pattern, badge
   or insignia. The picker shows a swatch of each from the same variables.
+- **Their styles are in `<style id="camo-looks">` at the END of the page.** An installed
+  phone finds a new version in the first 64 KB of index.html, and `APP_VERSION` sits
+  right after the head's stylesheet. In the head these pushed it to 99 KB and every
+  phone would have stopped updating; suite 25 caught it. There is about 7 KB left up
+  there: put anything big at the end too.
 - **Words go on a panel, never loose on the pattern.** A ratio that passes on every
   tone is still hard to read across a busy edge. The PLATES rule gives a solid plate
   to what used to sit on the page itself. Suite 38 fails when a new line of text
