@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v569';
+const CACHE = 'coreforge-v570';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -156,7 +156,7 @@ const EXTRA = [
   './screenshot-progress.png','./ex-atomicpushup.mp4','./ex-birddog.mp4','./ex-burpee.mp4',
   './ex-squatthrust.mp4','./ex-inchworm.mp4','./ex-cossack.mp4','./ex-abroll.mp4',
   './ex-halfburpee.mp4','./ex-jumpingjack.mp4','./ex-jumpsquat.mp4',
-  './ex-kbheli.mp4','./ex-kbtgu.mp4',
+  './ex-kbheli.mp4','./ex-kbtgu.mp4','./ex-pistol.mp4',
   './ex-superpushup.mp4','./ex-kbswing.mp4','./ex-sbaglift.mp4','./ex-rushes.mp4',
   './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./ex-squatjack.mp4','./ex-sideplankreach.mp4','./ex-sbagshuttle.mp4','./ex-hollowflutter.mp4','./ex-reverselunge.mp4','./ex-kbrow.mp4','./ex-reverseplank.mp4','./ex-bicycle.mp4','./ex-dbfloor.mp4','./ex-hiplift.mp4','./ex-standingoblique.mp4','./ex-kbrenegade.mp4','./ex-hindupushup.mp4','./ex-inclinepushup.mp4','./ex-vertcrunch.mp4','./ex-tempopushup.mp4','./ex-dbrdl.mp4','./ex-chinup.mp4','./ex-dbpallof.mp4','./ex-pikepushup.mp4','./ex-plankjack.mp4','./ex-mountainclimber.mp4','./ex-crossclimber.mp4','./ex-sprawl.mp4','./ex-pseudoplanche.mp4','./ex-typewriter.mp4','./ex-highknees.mp4','./ex-fastfeet.mp4','./ex-flutter.mp4','./ex-hollowrock.mp4','./ex-legraise.mp4','./ex-singlebridge.mp4','./ex-hipthrust.mp4','./ex-situp.mp4','./ex-russiantwist.mp4','./ex-weightedtwist.mp4','./ex-sidedip.mp4','./ex-kneeraise.mp4','./ex-invertedrowelev.mp4','./ex-crabwalk.mp4','./ex-bearcrawl.mp4','./ex-plankrot.mp4','./ex-squat.mp4','./wu-march.mp4'
 ];
@@ -353,6 +353,7 @@ const MEDIA_REV = {
   "ex-pikepushup.jpg":"77b5c416c5ec",
   "ex-pikepushup.mp4":"5a46a8ac9428",
   "ex-pistol.jpg":"26919b7c31b2",
+  "ex-pistol.mp4":"5f340730f7f4",
   "ex-plank.jpg":"acd4ff7c19d4",
   "ex-plankjack.jpg":"8ad99f027f94",
   "ex-plankjack.mp4":"a99495261f27",

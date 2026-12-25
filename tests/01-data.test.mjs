@@ -2855,11 +2855,15 @@ export default async function run() {
 
   /* Three older clips taught the movement wrong: the pistol squat barely moved,
      the Nordic curl folded at the hips, and in the halo the man turned while the
-     bell never circled his head. Their photos are right, so the photos show
-     (v569). A new clip has to be right at its furthest frame before it returns. */
-  t.eq('the pistol squat, Nordic curl and kettlebell halo show their photos, not the wrong clips',
-    await page.evaluate(() => ['pistol', 'nordic', 'kbhalo'].map(k => [EX[k].img, EX[k].vid || null])),
-    [['ex-pistol.jpg', null], ['ex-nordic.jpg', null], ['ex-kbhalo.jpg', null]]);
+     bell never circled his head. Their photos stood in from v569. A new clip has
+     to be right at its furthest frame before it returns. The pistol squat's is,
+     since v570: from full depth to standing tall on one leg and back down, with
+     the other foot never touching the floor. */
+  t.eq('the Nordic curl and kettlebell halo show their photos, not the wrong clips',
+    await page.evaluate(() => ['nordic', 'kbhalo'].map(k => [EX[k].img, EX[k].vid || null])),
+    [['ex-nordic.jpg', null], ['ex-kbhalo.jpg', null]]);
+  t.eq('the pistol squat shows its photo and its full-depth clip',
+    await page.evaluate(() => [EX.pistol.img, EX.pistol.vid || null]), ['ex-pistol.jpg', 'ex-pistol.mp4']);
 
   /* v524 -- A MOVEMENT WITH A VIDEO MUST NOT SHOW A "PHOTO PENDING" STILL.
      The Sandbag Lift got its video in v522 and kept the grey placeholder card
