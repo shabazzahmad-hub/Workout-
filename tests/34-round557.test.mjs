@@ -260,8 +260,10 @@ export default async function run() {
   for (const w of [320, 390]) {
     await page.setViewportSize({ width: w, height: 700 });
     const f = await page.evaluate(() => { const o = []; for (const v of [1, 1.3]) { STATE.settings.textScale = v; applyTextScale(); go('guide');
+      /* While the view fades in, a 40 px chip measures 39.99988 about as often as 40. */
+      document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} });
       const c = [...document.querySelectorAll('#v-guide .themechip')].filter(x => (x.getAttribute('onclick') || '').includes('setTheme')).map(x => x.getBoundingClientRect());
-      o.push({ v, n: c.length, out: c.filter(r => r.left < 0 || r.right > innerWidth).length, short: c.filter(r => r.height < 40).length }); }
+      o.push({ v, n: c.length, out: c.filter(r => r.left < 0 || r.right > innerWidth).length, short: c.filter(r => r.height < 39.99).length }); }
       STATE.settings.textScale = 1; applyTextScale(); return o; });
     t.ok('all nine chips are on a ' + w + ' px screen and big enough to tap', f.every(x => x.n === 9 && !x.out && !x.short), f);
   }
