@@ -91,9 +91,13 @@ export default async function run() {
          break. At its worst High Ground had two samples over full scale. */
       const rnd = Math.random; let q = 1;
       Math.random = () => { q = (q + 0x6D2B79F5) | 0; let x = Math.imul(q ^ (q >>> 15), 1 | q); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
-      let K; try { K = kitMake(ac, out); } finally { Math.random = rnd; }
-      tk.start(K);
-      for (let i = 0; i < 16 * 18; i++) tk.step(K, i % 16, Math.floor(i / 16), i * sd, sd);
+      /* Held through the steps too: every drum hit starts its noise at a random
+         point. With only the kit held, "fixed noise" still read 0.92 to 1.06, and
+         v575, which touched no music, stopped here on 1.056. */
+      try {
+        const K = kitMake(ac, out); tk.start(K);
+        for (let i = 0; i < 16 * 18; i++) tk.step(K, i % 16, Math.floor(i / 16), i * sd, sd);
+      } finally { Math.random = rnd; }
       const buf = await ac.startRendering(); _kitBuf = keep;
       const L = buf.getChannelData(0), R = buf.getChannelData(1);
       let peak = 0, dc = 0; for (let i = 0; i < L.length; i++) { peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); dc += L[i]; }

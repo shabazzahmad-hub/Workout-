@@ -24765,6 +24765,8 @@ files. Neither failure was the change:
 - Suite 31 measured the peak of a mix made with `Math.random()` noise, so the
   number moved between runs around its own limit (High Ground: 0.94 to 1.09 over
   five noises, two samples over full scale at worst). The noise is fixed in the test.
+  Only half of it was: each drum hit also starts at a random point in that noise,
+  outside the fixed part, and v575 stopped on it. Now the whole mix is fixed.
 
 A check that depends on what an earlier block left behind, or on a random number,
 passes until the day it stops a release.
