@@ -466,7 +466,7 @@ export default async function run() {
       return out;
     });
     t.ok('the baseline timer shows the movement', r.hasMedia, r);
-    t.eq('and it is the movement the test asks for', r.src, 'ex-plank.jpg');
+    t.eq('and it is the movement the test asks for', r.src, 'ex-plank.mp4');
     t.ok('the photo is big, not a thumbnail', r.mediaW >= 150 && r.mediaH >= 150, r);
     t.ok('it fills most of the ring', r.mediaW > r.ringW * 0.7, r);
     /* Guard: if the painter never reached the effort phase, every opacity
