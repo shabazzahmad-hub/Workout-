@@ -1541,7 +1541,7 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34) ---
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50) ---
      Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
@@ -1558,7 +1558,15 @@ export default async function run() {
       'kbgoblet', 'kbhighpull', 'kneekick', 'kneepushup', 'kneetoelbow', 'latshuffle',
       'march', 'mbsitup', 'negpullup', 'plankleg', 'planktap', 'quickpunch',
       'revcrunch', 'scissors', 'sealjack', 'sissysquat', 'situptwist', 'skater',
-      'spidermanpushup', 'tuckvup', 'vup', 'elevatedpike'];
+      'spidermanpushup', 'tuckvup', 'vup', 'elevatedpike',
+      'pullup', 'dblunge', 'calfraise', 'kbcarry', 'dbrow', 'dbbench', 'slrdl',
+      'marchplace', 'scappull', 'widepullup', 'dips', 'dipknee', 'plegraise', 'ppushup',
+      'btsquat', 'btpushup', 'rucksquat', 'kblunge', 'walkinglunge', 'dbcarry',
+      'kbsuitcase', 'ruck', 'steadyrun', 'sprint', 'ruckcarry', 'kbrdl', 'ruckgm',
+      'ruckstepup', 'dbcp', 'kbcp', 'kbsnatch', 'kbwindmill', 'kbthruster', 'singlecalf',
+      'mbslam', 'mbchop', 'mbtwist', 'dbtwist', 'heeltouch', 'seatedtwist', 'toetouch',
+      'benchdip', 'legcircle', 'swimmer', 'tuckjump', 'shadowbox', 'splitjump', 'sbrollout',
+      'sbstir', 'sitthrust'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {

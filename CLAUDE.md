@@ -24844,7 +24844,7 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
 
-## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v576)
+## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v577)
 
 The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
 show the soldier rolling the wheel completely out, fully stretched beyond his head."
@@ -24865,6 +24865,11 @@ Controlled Crunch and Dumbbell Goblet Squat followed in v575. The crunch loops p
 down, where two frames match best, so the repeat does not show.
 v576 added 34 more, each made from a drawn guide and his own photo, and each looked at
 beside its guide at eight moments before it went in.
+v577 added 50 more the same way. Some first tries were left out and made again or
+held back: a pull-up with both feet on the floor, a single-leg calf raise on two legs, and a
+standing rollout with one hand off the wheel. Two good clips had a fault in the studio only (the
+exercise ball cut off where the old photo ended, a smudge beside a hand) and that was mended;
+the man was not touched.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
   for a right-looking middle. Range is part of the form.
