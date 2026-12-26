@@ -523,7 +523,7 @@ const MEDIA_REV = {
   "ex-skaterground.jpg":"3e246a45d060",
   "ex-skaterground.mp4":"95c3d22246fe",
   "ex-skip.jpg":"c35f3b60fcf2",
-  "ex-skip.mp4":"ecae3217f2f0",
+  "ex-skip.mp4":"1f37928f6ec6",
   "ex-slrdl.jpg":"f1406d47a784",
   "ex-slrdl.mp4":"ebcff932d1dd",
   "ex-spidermanpushup.jpg":"eb9844ea64df",
