@@ -24842,7 +24842,7 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
 
-## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v574)
+## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v575)
 
 The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
 show the soldier rolling the wheel completely out, fully stretched beyond his head."
@@ -24859,6 +24859,8 @@ leg, and the other foot clear of the floor throughout. v572 brought back the oth
 the Nordic Curl lowers from tall on the knees to a catch on the hands and rises again,
 and the Halo's bell makes one full circle, behind the head included. Split Squat and
 Glute Bridge got their first clips in the same release, and Fist Push-Up followed in v574.
+Controlled Crunch and Dumbbell Goblet Squat followed in v575. The crunch loops partway
+down, where two frames match best, so the repeat does not show.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
   for a right-looking middle. Range is part of the form.
