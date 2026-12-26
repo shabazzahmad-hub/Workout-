@@ -24863,7 +24863,7 @@ and the Halo's bell makes one full circle, behind the head included. Split Squat
 Glute Bridge got their first clips in the same release, and Fist Push-Up followed in v574.
 Controlled Crunch and Dumbbell Goblet Squat followed in v575. The crunch loops partway
 down, where two frames match best, so the repeat does not show.
-v576 added 33 more, each made from a drawn guide and his own photo, and each looked at
+v576 added 34 more, each made from a drawn guide and his own photo, and each looked at
 beside its guide at eight moments before it went in.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
