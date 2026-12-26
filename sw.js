@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v572';
+const CACHE = 'coreforge-v573';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -56,7 +56,7 @@ const CORE = ['./', './index.html'];
    first-run screen, where consent is formed, and stay. 44 KB of headroom
    rather than the 10 KB those two would have bought. */
 const SHELL_MIN = [
-  './manifest.webmanifest','./archivo.woff2',
+  './manifest.webmanifest','./archivo.woff2','./saira-stencil.woff2',
   './hero.jpg',
   './privacy.html','./terms.html'
 ];
@@ -477,6 +477,7 @@ const MEDIA_REV = {
   "phys-3.jpg":"3b11989e4457",
   "phys-4.jpg":"78fb5867a052",
   "phys-5.jpg":"dd8c2daef0e3",
+  "saira-stencil.woff2":"e1d94d29f436",
   "screenshot-fuel.png":"0fcf618dbcb6",
   "screenshot-progress.png":"158b97c67dde",
   "screenshot-today.png":"839ce1600b92",

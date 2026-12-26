@@ -65,7 +65,7 @@ program, plus nutrition, progress tracking and a guided workout player.
 | `index.html` | The entire app — markup, styles, and one inline `<script>` |
 | `sw.js` | Service worker; `CACHE` name + the precache tiers |
 | `manifest.webmanifest` | PWA metadata |
-| `tests/` | 32 suites, run by `npm test` — CI splits them across 4 runners |
+| `tests/` | 34 suites, run by `npm test` — CI splits them across 4 runners |
 | `CLAUDE-HISTORY.md` | The round-by-round record. Read one `## ` section, never the file |
 | `ex-*.jpg`, `wu-*.jpg`, `cd-*.jpg` | Exercise artwork, 800×800 progressive JPEG |
 
@@ -23575,7 +23575,7 @@ Develop on `claude/abs-core-workout-app-3rr2ob`.
    `APP_VERSION` / `CACHE` lockstep, and lints the coach corpus against the
    stop-for-pain rule (no line may frame pain or a symptom as the thing to
    push through).
-2. `npm test` — all 32 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
+2. `npm test` — all 34 suites green (suite 25 builds and drives the published copy), zero page errors, validator clean.
    Mutation-test anything newly added.
 3. Bump `APP_VERSION` and `CACHE` together.
 4. `git fetch origin main && git checkout -B <branch> origin/main`, commit,
@@ -24865,3 +24865,32 @@ Glute Bridge got their first clips in the same release.
 - **Watch the background as well as the man.** The new rollout clip was right in every
   frame of the movement, and the far edge of the mat still jumped between two lengths
   partway through. Compare still-camera frames against each other outside the figure.
+
+## Three camouflage looks: Winter, Desert and Jungle Warfare (v573)
+
+The athlete asked for backgrounds that "must make it look purely military": winter
+in white camouflage, desert in khaki, jungle in olive green. They are looks like the
+two of v557 (`look:true`, a `:root[data-look="..."]` block, a `bar` colour), and all
+three keys start with `camo`, so `[data-look^="camo"]` is the rule they share.
+
+- **The patterns are ours**, drawn from noise and kept inline as SVG tiles
+  (`--camo-winter`, `--camo-desert`, `--camo-jungle`). No army's issued pattern, badge
+  or insignia. The picker shows a swatch of each from the same variables.
+- **Their styles are in `<style id="camo-looks">` at the END of the page.** An installed
+  phone finds a new version in the first 64 KB of index.html, and `APP_VERSION` sits
+  right after the head's stylesheet. In the head these pushed it to 99 KB and every
+  phone would have stopped updating; suite 25 caught it. There is about 7 KB left up
+  there: put anything big at the end too.
+- **Words go on a panel, never loose on the pattern.** A ratio that passes on every
+  tone is still hard to read across a busy edge. The PLATES rule gives a solid plate
+  to what used to sit on the page itself. Suite 38 fails when a new line of text
+  straight inside a `.view` or `.pl-body` has none: give it a plate, not an exception.
+- **Winter and Desert are the first LIGHT schemes.** A pale colour written straight
+  into a style is right everywhere else and wrong there. Use the variables.
+- **A tint mixed with `transparent` shows the pattern.** On these looks a note or a
+  tinted button is mixed with `--card`.
+- Headings use Saira Stencil One (`saira-stencil.woff2`, SIL Open Font License, licence
+  file beside it). Its `@font-face` covers every weight, because a browser that thickens
+  it by itself fills in the gaps that make it a stencil.
+- The sweep in suite 34 used to skip anything over a `url()` as a photograph. It now
+  reads the tones out of an inline SVG tile and measures against each of them.
