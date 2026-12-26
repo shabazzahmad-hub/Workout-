@@ -1541,7 +1541,7 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50) ---
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50, v578 37) ---
      Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
@@ -1566,7 +1566,13 @@ export default async function run() {
       'ruckstepup', 'dbcp', 'kbcp', 'kbsnatch', 'kbwindmill', 'kbthruster', 'singlecalf',
       'mbslam', 'mbchop', 'mbtwist', 'dbtwist', 'heeltouch', 'seatedtwist', 'toetouch',
       'benchdip', 'legcircle', 'swimmer', 'tuckjump', 'shadowbox', 'splitjump', 'sbrollout',
-      'sbstir', 'sitthrust'];
+      'sbstir', 'sitthrust',
+      'skaterground', 'burpeetuck', 'hspushup', 'tablerow', 'towelrow', 'dragonflagfull',
+      'ropeslam', 'ropeplank', 'ropewave', 'bike', 'skip', 'wallwalk', 'windshield',
+      'kbfigure8', 'dbdevil', 'dbmanmaker', 'plank', 'extplank', 'longplank', 'vsit',
+      'superman', 'bearhold', 'isoclimber', 'lsit', 'hollow', 'wallhandstand', 'wallsit',
+      'deadhang', 'btbalance', 'tuckhollow', 'tucklsit', 'sideplank', 'btsideplank',
+      'asiansquat', 'warriorthree', 'kneeplank', 'kneeside'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {
