@@ -1538,7 +1538,7 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one) ---
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 33) ---
      Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
@@ -1549,7 +1549,13 @@ export default async function run() {
       'plankjack', 'mountainclimber', 'crossclimber', 'sprawl', 'pseudoplanche', 'typewriter',
       'highknees', 'fastfeet', 'flutter', 'hollowrock', 'legraise', 'singlebridge',
       'hipthrust', 'situp', 'russiantwist', 'weightedtwist', 'sidedip', 'kneeraise',
-      'invertedrowelev', 'crabwalk', 'bearcrawl', 'plankrot', 'squat'];
+      'invertedrowelev', 'crabwalk', 'bearcrawl', 'plankrot', 'squat',
+      'archerpushup', 'boxpistol', 'broadjump', 'bulgarian', 'buttkick', 'closepushup',
+      'dbcurl', 'dbpress', 'dbrenegade', 'dbthruster', 'declinepushup', 'diamondpushup',
+      'kbgoblet', 'kbhighpull', 'kneekick', 'kneepushup', 'kneetoelbow', 'latshuffle',
+      'march', 'mbsitup', 'negpullup', 'plankleg', 'planktap', 'quickpunch',
+      'revcrunch', 'scissors', 'sealjack', 'sissysquat', 'situptwist', 'skater',
+      'spidermanpushup', 'tuckvup', 'vup'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {

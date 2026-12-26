@@ -24765,6 +24765,8 @@ files. Neither failure was the change:
 - Suite 31 measured the peak of a mix made with `Math.random()` noise, so the
   number moved between runs around its own limit (High Ground: 0.94 to 1.09 over
   five noises, two samples over full scale at worst). The noise is fixed in the test.
+  Only half of it was: each drum hit also starts at a random point in that noise,
+  outside the fixed part, and v575 stopped on it. Now the whole mix is fixed.
 
 A check that depends on what an earlier block left behind, or on a random number,
 passes until the day it stops a release.
@@ -24842,7 +24844,7 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
 
-## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v575)
+## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v576)
 
 The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
 show the soldier rolling the wheel completely out, fully stretched beyond his head."
@@ -24861,6 +24863,8 @@ and the Halo's bell makes one full circle, behind the head included. Split Squat
 Glute Bridge got their first clips in the same release, and Fist Push-Up followed in v574.
 Controlled Crunch and Dumbbell Goblet Squat followed in v575. The crunch loops partway
 down, where two frames match best, so the repeat does not show.
+v576 added 33 more, each made from a drawn guide and his own photo, and each looked at
+beside its guide at eight moments before it went in.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
   for a right-looking middle. Range is part of the form.
