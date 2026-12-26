@@ -1475,13 +1475,16 @@ export default async function run() {
       html: plRingMediaHTML(EX.pushup),
       users: Object.keys(EX).filter(k => EX[k].vid === 'ex-pushup.mp4'),
       sibling: plRingMediaHTML(EX.diamondpushup),
+      noClip: plRingMediaHTML({ ...EX.diamondpushup, vid: undefined }),
     }));
     t.eq('the push-up ships a video', r.vid, 'ex-pushup.mp4');
     t.ok('the player emits it, with the photo as its poster',
       /<video[^>]*src="ex-pushup\.mp4"/.test(r.html) && /poster="ex-pushup\.jpg"/.test(r.html), r.html);
     t.eq('and no other movement borrows it', r.users, ['pushup']);
-    t.ok('FLOOR: the diamond push-up still shows its own photo',
-      /<img src="ex-diamondpushup\.jpg"/.test(r.sibling), r.sibling);
+    t.ok('FLOOR: a movement with no clip still shows its own photo',
+      /<img src="ex-diamondpushup\.jpg"/.test(r.noClip) && !/<video/.test(r.noClip), r.noClip);
+    t.ok('and the diamond push-up plays its own clip (v576), not this one',
+      /<video[^>]*src="ex-diamondpushup\.mp4"/.test(r.sibling), r.sibling);
   }
 
   /* ---- each push-up shows its own photo, and Seal Jacks clap closed (v566) ---
@@ -1538,7 +1541,7 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one) ---
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34) ---
      Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
@@ -1549,7 +1552,13 @@ export default async function run() {
       'plankjack', 'mountainclimber', 'crossclimber', 'sprawl', 'pseudoplanche', 'typewriter',
       'highknees', 'fastfeet', 'flutter', 'hollowrock', 'legraise', 'singlebridge',
       'hipthrust', 'situp', 'russiantwist', 'weightedtwist', 'sidedip', 'kneeraise',
-      'invertedrowelev', 'crabwalk', 'bearcrawl', 'plankrot', 'squat'];
+      'invertedrowelev', 'crabwalk', 'bearcrawl', 'plankrot', 'squat',
+      'archerpushup', 'boxpistol', 'broadjump', 'bulgarian', 'buttkick', 'closepushup',
+      'dbcurl', 'dbpress', 'dbrenegade', 'dbthruster', 'declinepushup', 'diamondpushup',
+      'kbgoblet', 'kbhighpull', 'kneekick', 'kneepushup', 'kneetoelbow', 'latshuffle',
+      'march', 'mbsitup', 'negpullup', 'plankleg', 'planktap', 'quickpunch',
+      'revcrunch', 'scissors', 'sealjack', 'sissysquat', 'situptwist', 'skater',
+      'spidermanpushup', 'tuckvup', 'vup', 'elevatedpike'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {
