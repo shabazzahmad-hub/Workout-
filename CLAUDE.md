@@ -24872,10 +24872,11 @@ exercise ball cut off where the old photo ended, a smudge beside a hand) and tha
 the man was not touched.
 v578 added the last movements and the holds. In a hold he stays still and only breathes, so its
 clip is encoded finer (crf 17) and dissolves over 14 frames at the loop: at the usual setting the
-picture ticked once every three seconds. Three exercises still show their photo. Two would
-make a clip that copies a fault in the photo: the Copenhagen Plank has the lower leg on the
-bench, the Standing Ab-Wheel Rollout hides one hand. In the third, the Stability Ball Hamstring
-Curl, the clip maker could not find the man, seen from two sides.
+picture ticked once every three seconds. Two photos were
+at fault themselves and were mended first: the Copenhagen Plank had the lower leg on the bench
+(its steps say the top one), and the Standing Ab-Wheel Rollout hid one hand. Their new photos
+show the same position as their clips. One exercise still shows only its photo, the Stability Ball
+Hamstring Curl: the clip maker could not find the man in it, seen from two sides.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
   for a right-looking middle. Range is part of the form.
