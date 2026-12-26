@@ -2863,9 +2863,9 @@ export default async function run() {
   t.eq('the pistol squat, Nordic curl and kettlebell halo show their photos and their new clips',
     await page.evaluate(() => ['pistol', 'nordic', 'kbhalo'].map(k => [EX[k].img, EX[k].vid || null])),
     [['ex-pistol.jpg', 'ex-pistol.mp4'], ['ex-nordic.jpg', 'ex-nordic.mp4'], ['ex-kbhalo.jpg', 'ex-kbhalo.mp4']]);
-  t.eq('the split squat and glute bridge have a clip beside their photo',
-    await page.evaluate(() => ['splitsquat', 'glutebridge'].map(k => [EX[k].img, EX[k].vid || null])),
-    [['ex-splitsquat.jpg', 'ex-splitsquat.mp4'], ['ex-glutebridge.jpg', 'ex-glutebridge.mp4']]);
+  t.eq('the split squat, glute bridge and fist push-up have a clip beside their photo',
+    await page.evaluate(() => ['splitsquat', 'glutebridge', 'fistpushup'].map(k => [EX[k].img, EX[k].vid || null])),
+    [['ex-splitsquat.jpg', 'ex-splitsquat.mp4'], ['ex-glutebridge.jpg', 'ex-glutebridge.mp4'], ['ex-fistpushup.jpg', 'ex-fistpushup.mp4']]);
 
   /* v524 -- A MOVEMENT WITH A VIDEO MUST NOT SHOW A "PHOTO PENDING" STILL.
      The Sandbag Lift got its video in v522 and kept the grey placeholder card
