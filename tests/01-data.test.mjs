@@ -1542,7 +1542,7 @@ export default async function run() {
     t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.includes('src="ex-dragonflagfull.mp4"') && !full.includes('ex-dragonflag.mp4'), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50, v578 39) ---
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50, v578 39, v579 two) ---
      Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
@@ -1573,7 +1573,8 @@ export default async function run() {
       'kbfigure8', 'dbdevil', 'dbmanmaker', 'plank', 'extplank', 'longplank', 'vsit',
       'superman', 'bearhold', 'isoclimber', 'lsit', 'hollow', 'wallhandstand', 'wallsit',
       'deadhang', 'btbalance', 'tuckhollow', 'tucklsit', 'sideplank', 'btsideplank',
-      'asiansquat', 'warriorthree', 'kneeplank', 'kneeside', 'copenhagen', 'abrollstand'];
+      'asiansquat', 'warriorthree', 'kneeplank', 'kneeside', 'copenhagen', 'abrollstand',
+      'sideplankraise', 'ytwraise'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {
@@ -1586,6 +1587,42 @@ export default async function run() {
     const near = await page.evaluate(() => ['kbswing', 'birddog'].filter(k => EX[k]).map(k => ({ k, html: plRingMediaHTML(EX[k]) })));
     t.ok('FLOOR: a neighbouring movement shows none of them', near.length > 0
       && near.every(n => n.html.length > 0 && !keys.some(k => n.html.includes(`ex-${k}.mp4`))), near);
+  }
+
+  /* ---- the side hip and the rear shoulder (v579) ------------------------
+     Two gaps found by MOVEMENT: no hip abduction and no arm raise behind the body
+     line anywhere in 198 entries. Both stay out of the LADDERS so no rung of a
+     program under way moves; each must still be reachable, and flagged for what it
+     loads and nothing else. */
+  {
+    const r = await page.evaluate(() => {
+      const flags = k => Object.keys(JOINT_RISK).filter(j => JOINT_RISK[j].includes(k)).sort();
+      const real = STATE.profile.limitations;
+      const to = j => { STATE.profile.limitations = [j]; const k = safeSwap('ytwraise'); return { k, safe: !jointRisky(k, [j]) }; };
+      const o = {
+        n: Object.keys(EX).length,
+        last: Object.keys(EX).slice(-2),
+        inLadder: Object.keys(LADDERS).filter(l => LADDERS[l].some(k => k === 'sideplankraise' || k === 'ytwraise')),
+        pools: ['sideplankraise', 'ytwraise'].map(k => Object.keys(FOCUS_POOL).filter(p => FOCUS_POOL[p].includes(k)).sort()),
+        /* The shoulders pool is empty for a bodyweight athlete on purpose: it falls through
+           to the shoulder ladder. One easy member there would be the only bonus ever served. */
+        flags: [flags('sideplankraise'), flags('sideplank'), flags('ytwraise')],
+        side: EX.sideplankraise.side, kit: [EX.sideplankraise.equip, EX.ytwraise.equip],
+        quick: (QUICKIES.find(q => q.id === 'posture7') || { items: [] }).items.map(i => i.exId),
+        shoulder: to('shoulder'), lowback: to('lowback'),
+        gentler: [SWAP_ALT.sideplankraise, SWAP_ALT.ytwraise],
+      };
+      STATE.profile.limitations = real; return o;
+    });
+    t.eq('the library holds 200 movements', r.n, 200, r);
+    t.eq('the new pair sits at the end, so no first-match fallback changes its answer', r.last, ['sideplankraise', 'ytwraise'], r);
+    t.eq('neither is a rung, so no program slot moves', r.inLadder, [], r);
+    t.eq('each comes up in the areas it trains, and never in the shoulders pool', r.pools, [['glutes', 'obliques'], ['back']], r);
+    t.eq('the leg raise loads no more than the side plank it is built on; the Y-T-W loads shoulder and low back', r.flags, [[], [], ['lowback', 'shoulder']], r);
+    t.ok('a flagged shoulder or low back is sent somewhere safe', r.shoulder.k !== 'ytwraise' && r.shoulder.safe && r.lowback.k !== 'ytwraise' && r.lowback.safe, r);
+    t.eq('the leg raise is one side per set, and neither needs kit', [r.side, r.kit], ['perSet', [undefined, undefined]], r);
+    t.eq('Posture & Hips opens with both', r.quick, ['ytwraise', 'sideplankraise', 'glutebridge', 'birddog'], r);
+    t.eq('the swap menu has a gentler option for each', r.gentler, ['sideplank', 'birddog'], r);
   }
 
   /* ---- the 8-count push-up ---------------------------------------------

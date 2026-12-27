@@ -24887,6 +24887,34 @@ Hamstring Curl: the clip maker could not find the man in it, seen from two sides
   more width than the picture had height, so the plain studio wall and floor were extended
   above and below. Nothing on the man was touched.
 
+## Two movements the library lacked: Side Plank Leg Raise and Prone Y-T-W Raise (v579)
+
+The athlete asked for "2 more exercises that are not already in our program that will
+be effective". All 198 were sorted by movement, not by name. Two gaps came out: nothing
+lifted a leg out to the side, and nothing raised the arms behind the body line.
+
+- **Side Plank Leg Raise** (`sideplankraise`): side hip. Boren et al. 2011 measured the gluteus
+  medius at 103% of a maximal contraction in the lower hip and 89% in the raised one, the
+  highest of the exercises they compared.
+- **Prone Y-T-W Raise** (`ytwraise`): rear shoulders and lower traps, against all the push-ups.
+  The American Council on Exercise lists the I-Y-T-W-O series. One rep is all three letters.
+- **Neither is a rung.** `rungIndex()` counts from the top of a LADDER, so a rung slipped in
+  moves every later week of a program under way. They come up through FOCUS_POOL (obliques
+  and glutes; back), the swap menu, the custom builder and a new quick workout, Posture & Hips.
+  Compared over all 378 sessions before and after: with a pull-up bar no main move changed.
+  With no kit at all, Pull Day's last resort in weeks 13 on takes the Y-T-W (reps, back)
+  where it used to take a second timed Swimmer hold. A Beginner is never handed the leg raise.
+- **`ytwraise` is NOT in the shoulders pool.** Its bodyweight members are all too hard for the
+  gate on purpose, and the bonus then follows the shoulder ladder. One easy member would have
+  been the only shoulder bonus ever served.
+- **They were added at the END of EX.** Several fallbacks take the first match, so an entry in
+  the middle can change an answer for a movement that was never touched.
+- **All 44 coaches recorded both in full.** A phone keeps `m.bin` for good, so a name added to it
+  never arrives; a full pack per coach is a new file and always does.
+- **The setting is a training yard, not the grey studio.** The athlete said "You can change their
+  background" and "The soldier should be African American"; he is the app's own soldier. The
+  clips were wider than tall, so sky and concrete were extended above and below.
+
 ## Three camouflage looks: Winter, Desert and Jungle Warfare (v573)
 
 The athlete asked for backgrounds that "must make it look purely military": winter
