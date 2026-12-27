@@ -55,6 +55,10 @@ export default async function run() {
   const JS = SRC.slice(SRC.indexOf('<script>') + 8, SRC.lastIndexOf('</script>'));
   const SW = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const DIR = voiceDir(SRC), V = expected(SRC);
+  /* v579: a phone never fetches a coach's m.bin again, so an exercise added later is recorded
+     in full by EVERY coach, or some would read its name in the phone's own voice. */
+  for (const k of ['sideplankraise', 'ytwraise'])
+    t.eq('A0: every coach has recorded ' + k + ' in full', (BigInt('0x' + (V.cover['x-' + k] || '0')).toString(2).match(/1/g) || []).length, V.order.length);
 
   const { srv, port } = await serve(undefined, { voices: true });
   const base = `http://127.0.0.1:${port}/`;

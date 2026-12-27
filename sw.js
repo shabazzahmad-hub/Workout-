@@ -100,13 +100,13 @@ const FIRST_RUN = [
   './ex-legraise.jpg','./ex-marchplace.jpg','./ex-mountainclimber.jpg','./ex-plank.jpg',
   './ex-pushup.jpg','./ex-quickpunch.jpg','./ex-revcrunch.jpg','./ex-sealjack.jpg',
   './ex-sideplank.jpg','./ex-situp.jpg','./ex-squat.jpg','./ex-squatthrust.jpg',
-  './ex-swimmer.jpg','./ex-superman.jpg','./ex-pikepushup.jpg','./ex-toetouch.jpg','./ex-towelrow.jpg','./ex-tuckhollow.jpg',
+  './ex-swimmer.jpg','./ex-ytwraise.jpg','./ex-superman.jpg','./ex-pikepushup.jpg','./ex-toetouch.jpg','./ex-towelrow.jpg','./ex-tuckhollow.jpg',
   './ex-wallsit.jpg','./wu-armcircles.jpg','./wu-birddog.jpg','./wu-catcow.jpg',
   './wu-glutebridge.jpg','./wu-hipcircles.jpg','./wu-kneehug.jpg','./wu-march.jpg',
   './wu-torsotwist.jpg'
 ];
 
-/* The other 146. Stills, then video. The three screenshot-*.png files at the
+/* The other 145. Stills, then video. The three screenshot-*.png files at the
    end are only ever read by the browser's OWN install-prompt UI, never
    fetched by the running app — least essential, hence EXTRA. */
 const EXTRA = [
@@ -142,7 +142,7 @@ const EXTRA = [
   './ex-ropeslam.jpg','./ex-ropewave.jpg','./ex-ropeplank.jpg','./ex-ruck.jpg',
   './ex-russiantwist.jpg','./ex-sbhamcurl.jpg','./ex-sbrollout.jpg','./ex-sbstir.jpg',
   './ex-scappull.jpg','./ex-scissors.jpg','./ex-seatedtwist.jpg','./ex-shadowbox.jpg',
-  './ex-sidedip.jpg','./ex-sideplankreach.jpg','./ex-sideplankraise.jpg','./ex-ytwraise.jpg','./ex-singlebridge.jpg','./ex-singlecalf.jpg',
+  './ex-sidedip.jpg','./ex-sideplankreach.jpg','./ex-sideplankraise.jpg','./ex-singlebridge.jpg','./ex-singlecalf.jpg',
   './ex-sissysquat.jpg','./ex-sitthrust.jpg','./ex-situptwist.jpg','./ex-skater.jpg',
   './ex-skaterground.jpg','./ex-skip.jpg','./ex-slrdl.jpg','./ex-spidermanpushup.jpg',
   './ex-splitjump.jpg','./ex-splitsquat.jpg','./ex-sprawl.jpg','./ex-sprint.jpg','./ex-steadyrun.jpg',

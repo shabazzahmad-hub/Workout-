@@ -1611,7 +1611,6 @@ export default async function run() {
         quick: (QUICKIES.find(q => q.id === 'posture7') || { items: [] }).items.map(i => i.exId),
         shoulder: to('shoulder'), lowback: to('lowback'),
         gentler: [SWAP_ALT.sideplankraise, SWAP_ALT.ytwraise],
-        voices: ['sideplankraise', 'ytwraise'].map(k => VOICE_ORDER.filter(id => voiceCovers(id, 'x-' + k)).length),
       };
       STATE.profile.limitations = real; return o;
     });
@@ -1624,7 +1623,6 @@ export default async function run() {
     t.eq('the leg raise is one side per set, and neither needs kit', [r.side, r.kit], ['perSet', [undefined, undefined]], r);
     t.eq('Posture & Hips opens with both', r.quick, ['ytwraise', 'sideplankraise', 'glutebridge', 'birddog'], r);
     t.eq('the swap menu has a gentler option for each', r.gentler, ['sideplank', 'birddog'], r);
-    t.eq('every coach has recorded both', r.voices, [44, 44], r);
   }
 
   /* ---- the 8-count push-up ---------------------------------------------

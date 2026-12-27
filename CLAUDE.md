@@ -24901,6 +24901,9 @@ lifted a leg out to the side, and nothing raised the arms behind the body line.
 - **Neither is a rung.** `rungIndex()` counts from the top of a LADDER, so a rung slipped in
   moves every later week of a program under way. They come up through FOCUS_POOL (obliques
   and glutes; back), the swap menu, the custom builder and a new quick workout, Posture & Hips.
+  Compared over all 378 sessions before and after: with a pull-up bar no main move changed.
+  With no kit at all, Pull Day's last resort in weeks 13 on takes the Y-T-W (reps, back)
+  where it used to take a second timed Swimmer hold. A Beginner is never handed the leg raise.
 - **`ytwraise` is NOT in the shoulders pool.** Its bodyweight members are all too hard for the
   gate on purpose, and the bonus then follows the shoulder ladder. One easy member would have
   been the only shoulder bonus ever served.
