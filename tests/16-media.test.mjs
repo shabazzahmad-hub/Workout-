@@ -45,7 +45,7 @@ export default async function run() {
       ring: { w: Math.round(ring.width), h: Math.round(ring.height) },
       num: { cx: num.x + num.width / 2, cy: num.y + num.height / 2 },
       overflow: body.scrollHeight - body.clientHeight,
-      exName: EX[plCur().exId].name, exImg: EX[plCur().exId].img,
+      exName: EX[plCur().exId].name, exArt: EX[plCur().exId].vid || EX[plCur().exId].img,
     };
   });
 
@@ -54,7 +54,7 @@ export default async function run() {
     await workOn('plank');
     const r = await readRing();
     t.ok('the exercise artwork is in the player', r.has, r);
-    t.eq('and it is the exercise being performed', r.src, r.exImg);
+    t.eq('and it is the exercise being performed', r.src, r.exArt);
     t.ok('and it actually decoded, not a broken image', r.painted, r);
     /* The old thumbnail was 120px. Anything in that range is the defect this
        suite exists for, so the floor is set well above it. */
@@ -133,7 +133,7 @@ export default async function run() {
       const el = document.querySelector('.pl-ringmedia img,.pl-ringmedia video');
       const body = document.querySelector('#ivBody');
       const ring = document.querySelector('.pl-ring').getBoundingClientRect();
-      return { shown: el && el.getAttribute('src'), want: (EX[step.exId] || {}).img,
+      return { shown: el && el.getAttribute('src'), want: (EX[step.exId] || {}).vid || (EX[step.exId] || {}).img,
         overflow: body.scrollHeight - body.clientHeight,
         square: Math.abs(ring.width - ring.height) <= 1, w: Math.round(ring.width) };
     });
@@ -151,7 +151,10 @@ export default async function run() {
       openPlayer();
       await new Promise(z => setTimeout(z, 400));
       const out = {};
-      const was = EX.plank.img;
+      /* The plank has a clip since v578. This check is about the PHOTO, so the
+         clip steps aside for it and comes back afterwards. */
+      const was = EX.plank.img, clip = EX.plank.vid;
+      delete EX.plank.vid;
       // file declared but not on disk: no broken-image icon, the disc stays
       EX.plank.img = 'ex-nope-not-here.jpg';
       PLAYER.items[PLAYER.i].exId = 'plank';
@@ -166,7 +169,7 @@ export default async function run() {
       plClear(); plEnterWork(); await new Promise(z => setTimeout(z, 400));
       out.noneMeansNoBox = !document.querySelector('.pl-ringmedia');
       out.noneStillTimes = !!document.querySelector('.pl-num');
-      EX.plank.img = was;
+      EX.plank.img = was; EX.plank.vid = clip;
       return out;
     });
     t.ok('a missing file leaves the plain disc, not a broken icon',
@@ -201,7 +204,9 @@ export default async function run() {
        see and up front, the timer should sit at the back and translucent".
        That inverts the usual priority, so it needs a check that a scrim cannot
        creep back into. Rendered pixels are compared against the source file:
-       anything laid over the photo shows up as a luminance shift. */
+       anything laid over the photo shows up as a luminance shift. A still and its
+       file can be compared, a moving clip cannot, so the plank's clip steps aside. */
+    await page.evaluate(() => { window.__plankClip = EX.plank.vid; delete EX.plank.vid; });
     await workOn('plank');
     const geom = await page.evaluate(() => {
       const box = document.querySelector('.pl-ringmedia').getBoundingClientRect();
@@ -239,6 +244,7 @@ export default async function run() {
        the frame. Nothing should now pull more than a rounding error. */
     t.ok('nothing is laid over the photograph', Math.abs(delta.drop) < 10,
       { paintedLuma: Math.round(delta.painted), sourceLuma: Math.round(delta.source), drop: Math.round(delta.drop) });
+    await page.evaluate(() => { EX.plank.vid = window.__plankClip; });
   }
 
   /* ---- the rest clock is the one that still has to be readable ---------- */
@@ -460,7 +466,7 @@ export default async function run() {
       return out;
     });
     t.ok('the baseline timer shows the movement', r.hasMedia, r);
-    t.eq('and it is the movement the test asks for', r.src, 'ex-plank.jpg');
+    t.eq('and it is the movement the test asks for', r.src, 'ex-plank.mp4');
     t.ok('the photo is big, not a thumbnail', r.mediaW >= 150 && r.mediaH >= 150, r);
     t.ok('it fills most of the ring', r.mediaW > r.ringW * 0.7, r);
     /* Guard: if the painter never reached the effort phase, every opacity

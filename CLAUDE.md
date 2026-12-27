@@ -24844,7 +24844,7 @@ and shipped as files. No key, no account, nothing sent. Suite 37 covers all of i
 - **After any change, read the whole app for words it made untrue** (his rule, Dec 23,
   2026: "look at the app completed and ensure everything synchronizes").
 
-## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v577)
+## A clip that teaches the movement wrong comes out, and its photo stands in (v568 to v578)
 
 The athlete looked at the Kneeling Ab Rollout clip and found it short: "It does not
 show the soldier rolling the wheel completely out, fully stretched beyond his head."
@@ -24870,6 +24870,13 @@ held back: a pull-up with both feet on the floor, a single-leg calf raise on two
 standing rollout with one hand off the wheel. Two good clips had a fault in the studio only (the
 exercise ball cut off where the old photo ended, a smudge beside a hand) and that was mended;
 the man was not touched.
+v578 added the last movements and the holds. In a hold he stays still and only breathes, so its
+clip is encoded finer (crf 17) and dissolves over 14 frames at the loop: at the usual setting the
+picture ticked once every three seconds. Two photos were
+at fault themselves and were mended first: the Copenhagen Plank had the lower leg on the bench
+(its steps say the top one), and the Standing Ab-Wheel Rollout hid one hand. Their new photos
+show the same position as their clips. One exercise still shows only its photo, the Stability Ball
+Hamstring Curl: the clip maker could not find the man in it, seen from two sides.
 
 - **Judge a clip at its FURTHEST frame, against the movement's own words**, not only
   for a right-looking middle. Range is part of the form.

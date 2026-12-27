@@ -1526,7 +1526,8 @@ export default async function run() {
   }
 
   /* ---- the 8-count and the Bent-Knee Dragon Flag ship their clips (v559) ---
-     The Full Dragon Flag has straight legs, so it must keep its own photo. */
+     The Full Dragon Flag has straight legs, so it must never borrow the bent-knee clip
+     (it shows its own since v578). */
   {
     const r = await page.evaluate(() => ['count8', 'dragonflag'].map(k => ({ k, vid: EX[k].vid,
       html: plRingMediaHTML(EX[k]), users: Object.keys(EX).filter(x => EX[x].vid === EX[k].vid) })));
@@ -1538,10 +1539,10 @@ export default async function run() {
       t.eq(`and no other movement borrows the ${c.k} clip`, c.users, [c.k]);
       t.ok(`and the ${c.k} clip names its maker`, c.html.includes('<div class="pl-vidby">Made with Kling AI</div>'), c.html);
     }
-    t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.length > 0 && !/<video/.test(full), full);
+    t.ok('FLOOR: the Full Dragon Flag does not show the bent-knee clip', full.includes('src="ex-dragonflagfull.mp4"') && !full.includes('ex-dragonflag.mp4'), full);
   }
 
-  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50) ---
+  /* ---- the Week 1 movements ship their clips (v562 ten, v563 ten, v564 22, v565 one, v576 34, v577 50, v578 39) ---
      Ten or more at once is as many chances to wire a file to its neighbour, so each is
      checked by its own key, and the photo stays behind it as the poster. */
   {
@@ -1566,7 +1567,13 @@ export default async function run() {
       'ruckstepup', 'dbcp', 'kbcp', 'kbsnatch', 'kbwindmill', 'kbthruster', 'singlecalf',
       'mbslam', 'mbchop', 'mbtwist', 'dbtwist', 'heeltouch', 'seatedtwist', 'toetouch',
       'benchdip', 'legcircle', 'swimmer', 'tuckjump', 'shadowbox', 'splitjump', 'sbrollout',
-      'sbstir', 'sitthrust'];
+      'sbstir', 'sitthrust',
+      'skaterground', 'burpeetuck', 'hspushup', 'tablerow', 'towelrow', 'dragonflagfull',
+      'ropeslam', 'ropeplank', 'ropewave', 'bike', 'skip', 'wallwalk', 'windshield',
+      'kbfigure8', 'dbdevil', 'dbmanmaker', 'plank', 'extplank', 'longplank', 'vsit',
+      'superman', 'bearhold', 'isoclimber', 'lsit', 'hollow', 'wallhandstand', 'wallsit',
+      'deadhang', 'btbalance', 'tuckhollow', 'tucklsit', 'sideplank', 'btsideplank',
+      'asiansquat', 'warriorthree', 'kneeplank', 'kneeside', 'copenhagen', 'abrollstand'];
     const r = await page.evaluate(ks => ks.map(k => ({ k, vid: EX[k].vid, html: plRingMediaHTML(EX[k]),
       users: Object.keys(EX).filter(x => EX[x].vid === `ex-${k}.mp4`) })), keys);
     for (const c of r) {
@@ -1576,7 +1583,7 @@ export default async function run() {
       t.eq(`and no other movement borrows the ${c.k} clip`, c.users, [c.k]);
       t.ok(`and the ${c.k} clip names its maker`, c.html.includes('<div class="pl-vidby">Made with Kling AI</div>'), c.html);
     }
-    const near = await page.evaluate(() => ['kbswing', 'sideplank'].filter(k => EX[k]).map(k => ({ k, html: plRingMediaHTML(EX[k]) })));
+    const near = await page.evaluate(() => ['kbswing', 'birddog'].filter(k => EX[k]).map(k => ({ k, html: plRingMediaHTML(EX[k]) })));
     t.ok('FLOOR: a neighbouring movement shows none of them', near.length > 0
       && near.every(n => n.html.length > 0 && !keys.some(k => n.html.includes(`ex-${k}.mp4`))), near);
   }
