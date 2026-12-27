@@ -10,7 +10,7 @@
    tiers are parsed by pulling every quoted asset name out of this file, comments
    included, so an illustrative path in a comment breaks CI by declaring
    an asset that does not exist. */
-const CACHE = 'coreforge-v578';
+const CACHE = 'coreforge-v579';
 /* Which caches on this origin belong to CoreForge. CacheStorage is shared by
    every app published from the same GitHub Pages origin, so cleanup must match
    on our own name and never enumerate-and-delete everything it finds. */
@@ -106,7 +106,7 @@ const FIRST_RUN = [
   './wu-torsotwist.jpg'
 ];
 
-/* The other 144. Stills, then video. The three screenshot-*.png files at the
+/* The other 146. Stills, then video. The three screenshot-*.png files at the
    end are only ever read by the browser's OWN install-prompt UI, never
    fetched by the running app — least essential, hence EXTRA. */
 const EXTRA = [
@@ -142,7 +142,7 @@ const EXTRA = [
   './ex-ropeslam.jpg','./ex-ropewave.jpg','./ex-ropeplank.jpg','./ex-ruck.jpg',
   './ex-russiantwist.jpg','./ex-sbhamcurl.jpg','./ex-sbrollout.jpg','./ex-sbstir.jpg',
   './ex-scappull.jpg','./ex-scissors.jpg','./ex-seatedtwist.jpg','./ex-shadowbox.jpg',
-  './ex-sidedip.jpg','./ex-sideplankreach.jpg','./ex-singlebridge.jpg','./ex-singlecalf.jpg',
+  './ex-sidedip.jpg','./ex-sideplankreach.jpg','./ex-sideplankraise.jpg','./ex-ytwraise.jpg','./ex-singlebridge.jpg','./ex-singlecalf.jpg',
   './ex-sissysquat.jpg','./ex-sitthrust.jpg','./ex-situptwist.jpg','./ex-skater.jpg',
   './ex-skaterground.jpg','./ex-skip.jpg','./ex-slrdl.jpg','./ex-spidermanpushup.jpg',
   './ex-splitjump.jpg','./ex-splitsquat.jpg','./ex-sprawl.jpg','./ex-sprint.jpg','./ex-steadyrun.jpg',
@@ -160,7 +160,7 @@ const EXTRA = [
   './ex-nordic.mp4','./ex-kbhalo.mp4','./ex-splitsquat.mp4','./ex-glutebridge.mp4','./ex-fistpushup.mp4',
   './ex-crunch.mp4','./ex-dbgoblet.mp4',
   './ex-superpushup.mp4','./ex-kbswing.mp4','./ex-sbaglift.mp4','./ex-rushes.mp4',
-  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./ex-squatjack.mp4','./ex-sideplankreach.mp4','./ex-sbagshuttle.mp4','./ex-hollowflutter.mp4','./ex-reverselunge.mp4','./ex-kbrow.mp4','./ex-reverseplank.mp4','./ex-bicycle.mp4','./ex-dbfloor.mp4','./ex-hiplift.mp4','./ex-standingoblique.mp4','./ex-kbrenegade.mp4','./ex-hindupushup.mp4','./ex-inclinepushup.mp4','./ex-vertcrunch.mp4','./ex-tempopushup.mp4','./ex-dbrdl.mp4','./ex-chinup.mp4','./ex-dbpallof.mp4','./ex-pikepushup.mp4','./ex-plankjack.mp4','./ex-mountainclimber.mp4','./ex-crossclimber.mp4','./ex-sprawl.mp4','./ex-pseudoplanche.mp4','./ex-typewriter.mp4','./ex-highknees.mp4','./ex-fastfeet.mp4','./ex-flutter.mp4','./ex-hollowrock.mp4','./ex-legraise.mp4','./ex-singlebridge.mp4','./ex-hipthrust.mp4','./ex-situp.mp4','./ex-russiantwist.mp4','./ex-weightedtwist.mp4','./ex-sidedip.mp4','./ex-kneeraise.mp4','./ex-invertedrowelev.mp4','./ex-crabwalk.mp4','./ex-bearcrawl.mp4','./ex-plankrot.mp4','./ex-squat.mp4','./ex-archerpushup.mp4','./ex-boxpistol.mp4','./ex-broadjump.mp4','./ex-bulgarian.mp4','./ex-buttkick.mp4','./ex-closepushup.mp4','./ex-dbcurl.mp4','./ex-dbpress.mp4','./ex-dbrenegade.mp4','./ex-dbthruster.mp4','./ex-declinepushup.mp4','./ex-diamondpushup.mp4','./ex-kbgoblet.mp4','./ex-kbhighpull.mp4','./ex-kneekick.mp4','./ex-kneepushup.mp4','./ex-kneetoelbow.mp4','./ex-latshuffle.mp4','./ex-march.mp4','./ex-mbsitup.mp4','./ex-negpullup.mp4','./ex-plankleg.mp4','./ex-planktap.mp4','./ex-quickpunch.mp4','./ex-revcrunch.mp4','./ex-scissors.mp4','./ex-sealjack.mp4','./ex-sissysquat.mp4','./ex-situptwist.mp4','./ex-skater.mp4','./ex-spidermanpushup.mp4','./ex-tuckvup.mp4','./ex-vup.mp4','./ex-elevatedpike.mp4','./ex-pullup.mp4','./ex-dblunge.mp4','./ex-calfraise.mp4','./ex-kbcarry.mp4','./ex-dbrow.mp4','./ex-dbbench.mp4','./ex-slrdl.mp4','./ex-marchplace.mp4','./ex-scappull.mp4','./ex-widepullup.mp4','./ex-dips.mp4','./ex-dipknee.mp4','./ex-plegraise.mp4','./ex-ppushup.mp4','./ex-btsquat.mp4','./ex-btpushup.mp4','./ex-rucksquat.mp4','./ex-kblunge.mp4','./ex-walkinglunge.mp4','./ex-dbcarry.mp4','./ex-kbsuitcase.mp4','./ex-ruck.mp4','./ex-steadyrun.mp4','./ex-sprint.mp4','./ex-ruckcarry.mp4','./ex-kbrdl.mp4','./ex-ruckgm.mp4','./ex-ruckstepup.mp4','./ex-dbcp.mp4','./ex-kbcp.mp4','./ex-kbsnatch.mp4','./ex-kbwindmill.mp4','./ex-kbthruster.mp4','./ex-singlecalf.mp4','./ex-mbslam.mp4','./ex-mbchop.mp4','./ex-mbtwist.mp4','./ex-dbtwist.mp4','./ex-heeltouch.mp4','./ex-seatedtwist.mp4','./ex-toetouch.mp4','./ex-benchdip.mp4','./ex-legcircle.mp4','./ex-swimmer.mp4','./ex-tuckjump.mp4','./ex-shadowbox.mp4','./ex-splitjump.mp4','./ex-sbrollout.mp4','./ex-sbstir.mp4','./ex-sitthrust.mp4','./ex-skaterground.mp4','./ex-burpeetuck.mp4','./ex-hspushup.mp4','./ex-tablerow.mp4','./ex-towelrow.mp4','./ex-dragonflagfull.mp4','./ex-ropeslam.mp4','./ex-ropeplank.mp4','./ex-ropewave.mp4','./ex-bike.mp4','./ex-skip.mp4','./ex-wallwalk.mp4','./ex-windshield.mp4','./ex-kbfigure8.mp4','./ex-dbdevil.mp4','./ex-dbmanmaker.mp4','./ex-plank.mp4','./ex-extplank.mp4','./ex-longplank.mp4','./ex-vsit.mp4','./ex-superman.mp4','./ex-bearhold.mp4','./ex-isoclimber.mp4','./ex-lsit.mp4','./ex-hollow.mp4','./ex-wallhandstand.mp4','./ex-wallsit.mp4','./ex-deadhang.mp4','./ex-btbalance.mp4','./ex-tuckhollow.mp4','./ex-tucklsit.mp4','./ex-sideplank.mp4','./ex-btsideplank.mp4','./ex-asiansquat.mp4','./ex-warriorthree.mp4','./ex-kneeplank.mp4','./ex-kneeside.mp4','./ex-abrollstand.mp4','./ex-copenhagen.mp4','./wu-march.mp4'
+  './ex-sbagdrag.mp4','./ex-hanglegraise.mp4','./ex-invertedrow.mp4','./ex-pushup.mp4','./ex-deadbug.mp4','./ex-count8.mp4','./ex-dragonflag.mp4','./ex-squatjack.mp4','./ex-sideplankreach.mp4','./ex-sideplankraise.mp4','./ex-ytwraise.mp4','./ex-sbagshuttle.mp4','./ex-hollowflutter.mp4','./ex-reverselunge.mp4','./ex-kbrow.mp4','./ex-reverseplank.mp4','./ex-bicycle.mp4','./ex-dbfloor.mp4','./ex-hiplift.mp4','./ex-standingoblique.mp4','./ex-kbrenegade.mp4','./ex-hindupushup.mp4','./ex-inclinepushup.mp4','./ex-vertcrunch.mp4','./ex-tempopushup.mp4','./ex-dbrdl.mp4','./ex-chinup.mp4','./ex-dbpallof.mp4','./ex-pikepushup.mp4','./ex-plankjack.mp4','./ex-mountainclimber.mp4','./ex-crossclimber.mp4','./ex-sprawl.mp4','./ex-pseudoplanche.mp4','./ex-typewriter.mp4','./ex-highknees.mp4','./ex-fastfeet.mp4','./ex-flutter.mp4','./ex-hollowrock.mp4','./ex-legraise.mp4','./ex-singlebridge.mp4','./ex-hipthrust.mp4','./ex-situp.mp4','./ex-russiantwist.mp4','./ex-weightedtwist.mp4','./ex-sidedip.mp4','./ex-kneeraise.mp4','./ex-invertedrowelev.mp4','./ex-crabwalk.mp4','./ex-bearcrawl.mp4','./ex-plankrot.mp4','./ex-squat.mp4','./ex-archerpushup.mp4','./ex-boxpistol.mp4','./ex-broadjump.mp4','./ex-bulgarian.mp4','./ex-buttkick.mp4','./ex-closepushup.mp4','./ex-dbcurl.mp4','./ex-dbpress.mp4','./ex-dbrenegade.mp4','./ex-dbthruster.mp4','./ex-declinepushup.mp4','./ex-diamondpushup.mp4','./ex-kbgoblet.mp4','./ex-kbhighpull.mp4','./ex-kneekick.mp4','./ex-kneepushup.mp4','./ex-kneetoelbow.mp4','./ex-latshuffle.mp4','./ex-march.mp4','./ex-mbsitup.mp4','./ex-negpullup.mp4','./ex-plankleg.mp4','./ex-planktap.mp4','./ex-quickpunch.mp4','./ex-revcrunch.mp4','./ex-scissors.mp4','./ex-sealjack.mp4','./ex-sissysquat.mp4','./ex-situptwist.mp4','./ex-skater.mp4','./ex-spidermanpushup.mp4','./ex-tuckvup.mp4','./ex-vup.mp4','./ex-elevatedpike.mp4','./ex-pullup.mp4','./ex-dblunge.mp4','./ex-calfraise.mp4','./ex-kbcarry.mp4','./ex-dbrow.mp4','./ex-dbbench.mp4','./ex-slrdl.mp4','./ex-marchplace.mp4','./ex-scappull.mp4','./ex-widepullup.mp4','./ex-dips.mp4','./ex-dipknee.mp4','./ex-plegraise.mp4','./ex-ppushup.mp4','./ex-btsquat.mp4','./ex-btpushup.mp4','./ex-rucksquat.mp4','./ex-kblunge.mp4','./ex-walkinglunge.mp4','./ex-dbcarry.mp4','./ex-kbsuitcase.mp4','./ex-ruck.mp4','./ex-steadyrun.mp4','./ex-sprint.mp4','./ex-ruckcarry.mp4','./ex-kbrdl.mp4','./ex-ruckgm.mp4','./ex-ruckstepup.mp4','./ex-dbcp.mp4','./ex-kbcp.mp4','./ex-kbsnatch.mp4','./ex-kbwindmill.mp4','./ex-kbthruster.mp4','./ex-singlecalf.mp4','./ex-mbslam.mp4','./ex-mbchop.mp4','./ex-mbtwist.mp4','./ex-dbtwist.mp4','./ex-heeltouch.mp4','./ex-seatedtwist.mp4','./ex-toetouch.mp4','./ex-benchdip.mp4','./ex-legcircle.mp4','./ex-swimmer.mp4','./ex-tuckjump.mp4','./ex-shadowbox.mp4','./ex-splitjump.mp4','./ex-sbrollout.mp4','./ex-sbstir.mp4','./ex-sitthrust.mp4','./ex-skaterground.mp4','./ex-burpeetuck.mp4','./ex-hspushup.mp4','./ex-tablerow.mp4','./ex-towelrow.mp4','./ex-dragonflagfull.mp4','./ex-ropeslam.mp4','./ex-ropeplank.mp4','./ex-ropewave.mp4','./ex-bike.mp4','./ex-skip.mp4','./ex-wallwalk.mp4','./ex-windshield.mp4','./ex-kbfigure8.mp4','./ex-dbdevil.mp4','./ex-dbmanmaker.mp4','./ex-plank.mp4','./ex-extplank.mp4','./ex-longplank.mp4','./ex-vsit.mp4','./ex-superman.mp4','./ex-bearhold.mp4','./ex-isoclimber.mp4','./ex-lsit.mp4','./ex-hollow.mp4','./ex-wallhandstand.mp4','./ex-wallsit.mp4','./ex-deadhang.mp4','./ex-btbalance.mp4','./ex-tuckhollow.mp4','./ex-tucklsit.mp4','./ex-sideplank.mp4','./ex-btsideplank.mp4','./ex-asiansquat.mp4','./ex-warriorthree.mp4','./ex-kneeplank.mp4','./ex-kneeside.mp4','./ex-abrollstand.mp4','./ex-copenhagen.mp4','./wu-march.mp4'
 ];
 
 /* The union, and still the single source of truth for "what ships offline". */
@@ -504,6 +504,8 @@ const MEDIA_REV = {
   "ex-sidedip.mp4":"97bf0de072cb",
   "ex-sideplank.jpg":"82c3721f87cf",
   "ex-sideplank.mp4":"a2a3c5552d42",
+  "ex-sideplankraise.jpg":"614636413e76",
+  "ex-sideplankraise.mp4":"5076b3a9208a",
   "ex-sideplankreach.jpg":"b0d667e08175",
   "ex-sideplankreach.mp4":"720ab5a3fda0",
   "ex-singlebridge.jpg":"ec31494d6469",
@@ -592,6 +594,8 @@ const MEDIA_REV = {
   "ex-widepullup.mp4":"3a8c311d9c14",
   "ex-windshield.jpg":"dc84e79087b8",
   "ex-windshield.mp4":"b54d5ff57d2a",
+  "ex-ytwraise.jpg":"e234985e68e8",
+  "ex-ytwraise.mp4":"48e6fa45e735",
   "hero.jpg":"2dfc956837fd",
   "icon-180-apple.png":"f62317c633a1",
   "icon-192-maskable.png":"b0b0c6efb4f8",

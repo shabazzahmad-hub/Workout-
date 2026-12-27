@@ -578,6 +578,10 @@ Standing, bends sideways at the waist sliding one hand down the leg, then return
 
 Side plank on one forearm with the body in a straight line from head to feet, hips lifted, held still.
 
+### ex-sideplankraise  (`ex-sideplankraise.jpg`)
+
+In a side plank on one forearm with the top arm straight up, raises the straight top leg away from the lower leg, pauses, then lowers it, hips staying high.
+
 ### ex-sideplankreach  (`ex-sideplankreach.jpg`)
 
 In a side plank, threads the top arm under the body then reaches it back up to the ceiling, hips staying high.
@@ -745,6 +749,10 @@ Hanging from a bar with a wide overhand grip, pulls the chin above the bar with 
 ### ex-windshield  (`ex-windshield.jpg`)
 
 Lying on the back with the legs straight up, lowers the legs together to one side like a windshield wiper, then up and over to the other side.
+
+### ex-ytwraise  (`ex-ytwraise.jpg`)
+
+Lying face down with the arms off the floor, moves both arms from a Y overhead, out to a T, then bends the elbows down into a W, and back to the Y.
 
 ### wu-armcircles  (`wu-armcircles.jpg`)
 
